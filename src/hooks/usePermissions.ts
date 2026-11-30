@@ -1,28 +1,18 @@
 import { useAuth } from '@/src/features/auth';
-import { UserRole } from '@/src/types';
-import { MODULE_PERMISSIONS } from '@/src/lib/permissions';
 
-export type PermissionAction = 'view' | 'create' | 'edit' | 'delete';
+export type PermissionAction = 'view' | 'create' | 'update' | 'delete';
 
 /**
- * Hook para verificar permisos del usuario en un módulo específico
+ * Hook para verificar los permisos efectivos del usuario.
+ * Los permisos provienen del rol asignado en la base de datos.
  */
 export const usePermissions = (module: string) => {
   const { user } = useAuth();
 
-  /**
-   * Verifica si el usuario tiene un permiso específico
-   */
   const hasPermission = (action: PermissionAction): boolean => {
     if (!user) return false;
-    
-    const modulePermissions = MODULE_PERMISSIONS[module];
-    if (!modulePermissions) return false;
 
-    const allowedRoles = modulePermissions[action];
-    if (!allowedRoles) return false;
-
-    return allowedRoles.includes(user.role as UserRole);
+    return user.permisos?.[module]?.includes(action) ?? false;
   };
 
   /**
@@ -42,7 +32,7 @@ export const usePermissions = (module: string) => {
   return {
     canView: hasPermission('view'),
     canCreate: hasPermission('create'),
-    canEdit: hasPermission('edit'),
+    canEdit: hasPermission('update'),
     canDelete: hasPermission('delete'),
     hasPermission,
     hasAnyPermission,

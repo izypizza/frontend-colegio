@@ -13,7 +13,7 @@ import {
 import { padreService, userManagementService } from "@/src/lib/services";
 import { Padre, Estudiante } from "@/src/types/models";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { usePagination } from "@/src/hooks/usePagination";
@@ -22,6 +22,13 @@ import { useRestablecerPassword } from "@/src/hooks/useRestablecerPassword";
 import { PermissionGuard } from "@/src/components/auth";
 import { UserRole } from "@/src/types";
 import { usePermissions } from "@/src/hooks/usePermissions";
+
+const ETIQUETA_PARENTESCO: Record<string, string> = {
+  padre: "Padre",
+  madre: "Madre",
+  apoderado: "Apoderado",
+  tutor: "Tutor",
+};
 
 export default function PadresPage() {
   const [padres, setPadres] = useState<Padre[]>([]);
@@ -45,6 +52,11 @@ export default function PadresPage() {
     Estudiante[]
   >([]);
   const [loadingEstudiantes, setLoadingEstudiantes] = useState(false);
+  const [busquedaDisponibles, setBusquedaDisponibles] = useState("");
+  const [parentescoAsociar, setParentescoAsociar] = useState<
+    "padre" | "madre" | "apoderado" | "tutor"
+  >("apoderado");
+  const [confirmaVinculo, setConfirmaVinculo] = useState(false);
 
   const [formData, setFormData] = useState({
     nombres: "",
@@ -131,9 +143,16 @@ export default function PadresPage() {
     openCreate();
   };
 
-  const handleView = (item: Padre) => {
+  const handleView = async (item: Padre) => {
     setViewingItem(item);
     setIsViewModalOpen(true);
+
+    try {
+      const fresco = await padreService.getById(item.id);
+      setViewingItem(fresco);
+    } catch {
+      // Si falla la recarga se mantiene la información ya visible.
+    }
   };
 
   const handleEdit = (item: Padre) => {
@@ -202,15 +221,35 @@ export default function PadresPage() {
     await restablecerPassword(item.user_id);
   };
 
+  const recargarPadre = async (padreId: number) => {
+    const actualizado = await padreService.getById(padreId);
+    setPadreSeleccionado(actualizado);
+    setPadres((previos) =>
+      previos.map((padre) => (padre.id === padreId ? actualizado : padre)),
+    );
+  };
+
+  const recargarDisponibles = async (padreId: number) => {
+    const disponibles = await padreService.getEstudiantesDisponibles(padreId);
+    setEstudiantesDisponibles(disponibles);
+  };
+
   const handleGestionarEstudiantes = async (padre: Padre) => {
     setPadreSeleccionado(padre);
     setIsEstudiantesModalOpen(true);
+    setBusquedaDisponibles("");
+    setParentescoAsociar("apoderado");
+    setConfirmaVinculo(false);
+    setError(null);
     setLoadingEstudiantes(true);
 
     try {
-      const disponibles = await padreService.getEstudiantesDisponibles(
-        padre.id,
-      );
+      const [fresco, disponibles] = await Promise.all([
+        padreService.getById(padre.id),
+        padreService.getEstudiantesDisponibles(padre.id),
+      ]);
+
+      setPadreSeleccionado(fresco);
       setEstudiantesDisponibles(disponibles);
     } catch (err) {
       handleError(err, "Error al cargar estudiantes disponibles");
@@ -222,24 +261,26 @@ export default function PadresPage() {
   const handleAsociarEstudiante = async (estudianteId: number) => {
     if (!padreSeleccionado) return;
 
+    if (!confirmaVinculo) {
+      setError(
+        "Confirma que el estudiante es hijo o representado legal de este apoderado antes de vincularlo.",
+      );
+      return;
+    }
+
     try {
-      await padreService.asociarEstudiante(padreSeleccionado.id, estudianteId);
-      handleSuccess("Estudiante asociado correctamente");
-
-      // Recargar datos
-      await fetchData();
-      const disponibles = await padreService.getEstudiantesDisponibles(
+      const respuesta = await padreService.asociarEstudiante(
         padreSeleccionado.id,
+        estudianteId,
+        parentescoAsociar,
       );
-      setEstudiantesDisponibles(disponibles);
+      handleSuccess(respuesta.message || "Estudiante asociado correctamente");
+      setConfirmaVinculo(false);
 
-      // Actualizar padre seleccionado
-      const padreActualizado = padres.find(
-        (p) => p.id === padreSeleccionado.id,
-      );
-      if (padreActualizado) {
-        setPadreSeleccionado(padreActualizado);
-      }
+      await Promise.all([
+        recargarPadre(padreSeleccionado.id),
+        recargarDisponibles(padreSeleccionado.id),
+      ]);
     } catch (err) {
       handleError(err, "Error al asociar estudiante");
     }
@@ -257,24 +298,33 @@ export default function PadresPage() {
       );
       handleSuccess("Estudiante desvinculado correctamente");
 
-      // Recargar datos
-      await fetchData();
-      const disponibles = await padreService.getEstudiantesDisponibles(
-        padreSeleccionado.id,
-      );
-      setEstudiantesDisponibles(disponibles);
-
-      // Actualizar padre seleccionado
-      const padreActualizado = padres.find(
-        (p) => p.id === padreSeleccionado.id,
-      );
-      if (padreActualizado) {
-        setPadreSeleccionado(padreActualizado);
-      }
+      await Promise.all([
+        recargarPadre(padreSeleccionado.id),
+        recargarDisponibles(padreSeleccionado.id),
+      ]);
     } catch (err) {
       handleError(err, "Error al desvincular estudiante");
     }
   };
+
+  const estudiantesDisponiblesFiltrados = useMemo(() => {
+    const termino = busquedaDisponibles
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+    if (!termino) return estudiantesDisponibles;
+
+    return estudiantesDisponibles.filter((estudiante) => {
+      const texto = `${estudiante.nombres} ${estudiante.apellido_paterno} ${estudiante.apellido_materno} ${estudiante.dni ?? ""}`
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+
+      return texto.includes(termino);
+    });
+  }, [estudiantesDisponibles, busquedaDisponibles]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -286,7 +336,7 @@ export default function PadresPage() {
         apellido_materno: formData.apellido_materno.trim(),
         telefono: formData.telefono.trim(),
         email: formData.email.trim(),
-        dni: formData.dni.trim(),
+        dni: editingItem ? undefined : formData.dni.trim(),
         direccion: formData.direccion.trim(),
         ocupacion: formData.ocupacion.trim(),
       };
@@ -321,7 +371,8 @@ export default function PadresPage() {
       key: "estudiantes",
       label: "Hijos Vinculados",
       render: (value: unknown, item: Padre) => {
-        const count = item.estudiantes?.length || 0;
+        const count =
+          item.estudiantes_count ?? item.estudiantes?.length ?? 0;
         return (
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
@@ -373,7 +424,7 @@ export default function PadresPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN, UserRole.AUXILIAR]}
+      requiredPermissions={["padres.view"]}
       fallback={
         <div className="p-6">
           <Alert
@@ -522,20 +573,41 @@ export default function PadresPage() {
                 placeholder="López"
               />
             </div>
-            <Input
-              label="DNI (8 dígitos)"
-              value={formData.dni}
-              onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, "");
-                if (value.length <= 8) {
-                  setFormData({ ...formData, dni: value });
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label="DNI (8 dígitos)"
+                value={formData.dni}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, "");
+                  if (value.length <= 8) {
+                    setFormData({ ...formData, dni: value });
+                  }
+                }}
+                placeholder="12345678"
+                required
+                maxLength={8}
+                pattern="[0-9]{8}"
+                disabled={!!editingItem}
+                helperText={
+                  editingItem
+                    ? "El DNI identifica al apoderado y no se edita desde aquí."
+                    : undefined
                 }
-              }}
-              placeholder="12345678"
-              required
-              maxLength={8}
-              pattern="[0-9]{8}"
-            />
+              />
+              <Input
+                label="Teléfono (9 dígitos)"
+                type="tel"
+                value={formData.telefono}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, "");
+                  if (value.length <= 9) {
+                    setFormData({ ...formData, telefono: value });
+                  }
+                }}
+                placeholder="987654321"
+                pattern="9[0-9]{8}"
+              />
+            </div>
             <Input
               label="Email"
               type="email"
@@ -544,19 +616,11 @@ export default function PadresPage() {
                 setFormData({ ...formData, email: e.target.value })
               }
               placeholder="padre@email.com"
-            />
-            <Input
-              label="Teléfono (9 dígitos)"
-              type="tel"
-              value={formData.telefono}
-              onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, "");
-                if (value.length <= 9) {
-                  setFormData({ ...formData, telefono: value });
-                }
-              }}
-              placeholder="987654321"
-              pattern="9[0-9]{8}"
+              helperText={
+                editingItem
+                  ? "Cambiar el correo también actualiza el acceso del apoderado."
+                  : undefined
+              }
             />
             <Input
               label="Dirección"
@@ -654,13 +718,13 @@ export default function PadresPage() {
               </div>
 
               {/* Información de Hijos */}
-              {viewingItem.hijos && viewingItem.hijos.length > 0 && (
+              {viewingItem.estudiantes && viewingItem.estudiantes.length > 0 && (
                 <div className="border-b pb-4">
                   <h3 className="text-lg font-semibold text-gray-900 mb-3">
                     Hijos
                   </h3>
                   <div className="space-y-2">
-                    {viewingItem.hijos.map((hijo, index) => (
+                    {viewingItem.estudiantes.map((hijo, index) => (
                       <div key={index} className="p-3 bg-gray-50 rounded-lg">
                         <p className="font-medium">
                           {hijo.nombres} {hijo.apellido_paterno}{" "}
@@ -698,16 +762,28 @@ export default function PadresPage() {
         >
           {padreSeleccionado && (
             <div className="space-y-6">
+              {error && (
+                <Alert
+                  type="error"
+                  message={error}
+                  onClose={() => setError(null)}
+                />
+              )}
+
               {/* Estudiantes Actualmente Vinculados */}
               <div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-3">
                   Hijos Vinculados ({padreSeleccionado.estudiantes?.length || 0}
                   )
                 </h3>
-                {padreSeleccionado.estudiantes &&
-                padreSeleccionado.estudiantes.length > 0 ? (
+                {loadingEstudiantes ? (
+                  <div className="text-center py-6 text-sm text-gray-500">
+                    Cargando hijos vinculados...
+                  </div>
+                ) : padreSeleccionado.estudiantes &&
+                  padreSeleccionado.estudiantes.length > 0 ? (
                   <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {padreSeleccionado.estudiantes.map((estudiante: any) => (
+                    {padreSeleccionado.estudiantes.map((estudiante) => (
                       <div
                         key={estudiante.id}
                         className="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-lg"
@@ -727,6 +803,18 @@ export default function PadresPage() {
                           <p className="text-xs text-gray-500">
                             DNI: {estudiante.dni}
                           </p>
+                          {estudiante.pivot?.parentesco ? (
+                            <p className="text-xs font-medium text-[#04ADBF]">
+                              Vínculo:{" "}
+                              {ETIQUETA_PARENTESCO[
+                                estudiante.pivot.parentesco
+                              ] ?? estudiante.pivot.parentesco}
+                            </p>
+                          ) : (
+                            <p className="text-xs font-medium text-amber-700">
+                              Vínculo no registrado
+                            </p>
+                          )}
                         </div>
                         <Button
                           size="sm"
@@ -749,54 +837,121 @@ export default function PadresPage() {
 
               {/* Estudiantes Disponibles para Asociar */}
               <div className="border-t pt-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                <h3 className="text-lg font-semibold text-gray-900 mb-1">
                   Estudiantes Disponibles
                 </h3>
-                {loadingEstudiantes ? (
-                  <div className="text-center py-8">
-                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                    <p className="mt-2 text-gray-600">
-                      Cargando estudiantes...
-                    </p>
+                <p className="text-xs text-gray-500 mb-3">
+                  Solo aparecen estudiantes activos que todavía no tienen un
+                  apoderado registrado.
+                </p>
+                <Input
+                  placeholder="Buscar por nombre, apellidos o DNI"
+                  value={busquedaDisponibles}
+                  onChange={(evento) =>
+                    setBusquedaDisponibles(evento.target.value)
+                  }
+                />
+
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-gray-700">
+                      Parentesco o vínculo *
+                    </label>
+                    <select
+                      value={parentescoAsociar}
+                      onChange={(evento) =>
+                        setParentescoAsociar(
+                          evento.target.value as
+                            | "padre"
+                            | "madre"
+                            | "apoderado"
+                            | "tutor",
+                        )
+                      }
+                      className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#04ADBF]"
+                    >
+                      <option value="padre">Padre</option>
+                      <option value="madre">Madre</option>
+                      <option value="apoderado">Apoderado</option>
+                      <option value="tutor">Tutor</option>
+                    </select>
                   </div>
-                ) : estudiantesDisponibles.length > 0 ? (
-                  <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {estudiantesDisponibles.map((estudiante) => (
-                      <div
-                        key={estudiante.id}
-                        className="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100"
-                      >
-                        <div>
-                          <p className="font-medium text-gray-900">
-                            {estudiante.nombre_completo ||
-                              `${estudiante.nombres} ${estudiante.apellido_paterno} ${estudiante.apellido_materno}`}
-                          </p>
-                          {estudiante.seccion && (
-                            <p className="text-sm text-gray-600">
-                              {(estudiante.seccion as any).nombre}
-                              {(estudiante.seccion as any).grado &&
-                                ` - ${(estudiante.seccion as any).grado.nombre}`}
-                            </p>
-                          )}
-                          <p className="text-xs text-gray-500">
-                            DNI: {estudiante.dni}
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => handleAsociarEstudiante(estudiante.id)}
+
+                  <label
+                    className={`flex items-start gap-2 rounded-lg border p-3 text-xs ${
+                      confirmaVinculo
+                        ? "border-green-300 bg-green-50 text-green-800"
+                        : "border-amber-300 bg-amber-50 text-amber-800"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={confirmaVinculo}
+                      onChange={(evento) =>
+                        setConfirmaVinculo(evento.target.checked)
+                      }
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300"
+                    />
+                    <span>
+                      Confirmo que el estudiante es hijo o representado legal
+                      de este apoderado. El vínculo quedará registrado en
+                      auditoría.
+                    </span>
+                  </label>
+                </div>
+
+                <div className="mt-3">
+                  {loadingEstudiantes ? (
+                    <div className="text-center py-8">
+                      <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                      <p className="mt-2 text-gray-600">
+                        Cargando estudiantes...
+                      </p>
+                    </div>
+                  ) : estudiantesDisponiblesFiltrados.length > 0 ? (
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                      {estudiantesDisponiblesFiltrados.map((estudiante) => (
+                        <div
+                          key={estudiante.id}
+                          className="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100"
                         >
-                          Asociar
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-gray-500 text-sm py-4 text-center bg-gray-50 rounded-lg">
-                    No hay estudiantes disponibles para asociar
-                  </p>
-                )}
+                          <div>
+                            <p className="font-medium text-gray-900">
+                              {estudiante.nombre_completo ||
+                                `${estudiante.nombres} ${estudiante.apellido_paterno} ${estudiante.apellido_materno}`}
+                            </p>
+                            {estudiante.seccion && (
+                              <p className="text-sm text-gray-600">
+                                {estudiante.seccion.nombre}
+                                {estudiante.seccion.grado &&
+                                  ` - ${estudiante.seccion.grado.nombre}`}
+                              </p>
+                            )}
+                            <p className="text-xs text-gray-500">
+                              DNI: {estudiante.dni}
+                            </p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={!confirmaVinculo}
+                            onClick={() =>
+                              handleAsociarEstudiante(estudiante.id)
+                            }
+                          >
+                            Asociar
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-gray-500 text-sm py-4 text-center bg-gray-50 rounded-lg">
+                      {busquedaDisponibles.trim()
+                        ? "Ningún estudiante coincide con la búsqueda."
+                        : "No hay estudiantes disponibles para asociar."}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="flex justify-end pt-4">

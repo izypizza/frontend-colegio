@@ -110,6 +110,10 @@ export default function PeriodosPage() {
     }
   };
 
+  const periodoConDatos = (item?: PeriodoAcademico | null) =>
+    Boolean(item) &&
+    ((item!.calificaciones_count ?? 0) + (item!.asignaciones_count ?? 0) > 0);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -190,7 +194,7 @@ export default function PeriodosPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN, UserRole.AUXILIAR]}
+      requiredPermissions={["periodos.view"]}
       fallback={
         <div className="p-6">
           <Alert
@@ -311,34 +315,43 @@ export default function PeriodosPage() {
               placeholder="Ejemplo: Primer Trimestre, Segundo Bimestre"
               required
             />
-            <Input
-              label="Año"
-              type="number"
-              value={formData.anio}
-              onChange={(e) =>
-                setFormData({ ...formData, anio: e.target.value })
-              }
-              placeholder="2024"
-              required
-            />
-            <Input
-              label="Fecha Inicio"
-              type="date"
-              value={formData.fecha_inicio}
-              onChange={(e) =>
-                setFormData({ ...formData, fecha_inicio: e.target.value })
-              }
-              required={Boolean(formData.fecha_fin)}
-            />
-            <Input
-              label="Fecha Fin"
-              type="date"
-              value={formData.fecha_fin}
-              onChange={(e) =>
-                setFormData({ ...formData, fecha_fin: e.target.value })
-              }
-              required={Boolean(formData.fecha_inicio)}
-            />
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Input
+                label="Año"
+                type="number"
+                value={formData.anio}
+                onChange={(e) =>
+                  setFormData({ ...formData, anio: e.target.value })
+                }
+                placeholder="2024"
+                required
+                disabled={Boolean(editingItem && periodoConDatos(editingItem))}
+                helperText={
+                  editingItem && periodoConDatos(editingItem)
+                    ? "El año no se puede cambiar porque el período ya tiene notas o asignaciones."
+                    : undefined
+                }
+              />
+              <Input
+                label="Fecha Inicio"
+                type="date"
+                value={formData.fecha_inicio}
+                onChange={(e) =>
+                  setFormData({ ...formData, fecha_inicio: e.target.value })
+                }
+                required={Boolean(formData.fecha_fin)}
+              />
+              <Input
+                label="Fecha Fin"
+                type="date"
+                value={formData.fecha_fin}
+                onChange={(e) =>
+                  setFormData({ ...formData, fecha_fin: e.target.value })
+                }
+                required={Boolean(formData.fecha_inicio)}
+              />
+            </div>
 
             <div className="flex justify-end gap-3 pt-4">
               <Button variant="secondary" type="button" onClick={close}>

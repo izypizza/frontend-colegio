@@ -115,6 +115,27 @@ const menuItems: MenuItem[] = [
     ),
   },
   {
+    label: "Personal administrativo",
+    href: "/dashboard/personal-administrativo",
+    modulo: "personal_administrativo",
+    roles: [UserRole.ADMIN],
+    icon: (
+      <svg
+        className="w-5 h-5"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+        />
+      </svg>
+    ),
+  },
+  {
     label: "Carga académica",
     href: "/dashboard/planificacion/carga",
     roles: [UserRole.ADMIN],
@@ -150,6 +171,26 @@ const menuItems: MenuItem[] = [
           strokeLinejoin="round"
           strokeWidth={2}
           d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 4 0 014 0z"
+        />
+      </svg>
+    ),
+  },
+  {
+    label: "Kardex estudiantil",
+    href: "/dashboard/kardex",
+    roles: [UserRole.ADMIN, UserRole.AUXILIAR],
+    icon: (
+      <svg
+        className="w-5 h-5"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
         />
       </svg>
     ),
@@ -195,9 +236,49 @@ const menuItems: MenuItem[] = [
     ),
   },
   {
+    label: "Niveles y turnos",
+    href: "/dashboard/niveles-turnos",
+    roles: [UserRole.ADMIN],
+    icon: (
+      <svg
+        className="w-5 h-5"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M4 6h16M4 12h16M4 18h16M8 6v12M16 6v12"
+        />
+      </svg>
+    ),
+  },
+  {
     label: "Periodos",
     href: "/dashboard/periodos",
     roles: [UserRole.ADMIN],
+    icon: (
+      <svg
+        className="w-5 h-5"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+        />
+      </svg>
+    ),
+  },
+  {
+    label: "Gestión educativa",
+    href: "/dashboard/gestion-educativa",
+    roles: [UserRole.ADMIN, UserRole.AUXILIAR],
     icon: (
       <svg
         className="w-5 h-5"
@@ -469,6 +550,26 @@ const menuItems: MenuItem[] = [
     ),
   },
   {
+    label: "Instituciones",
+    href: "/dashboard/instituciones",
+    roles: [UserRole.ADMIN],
+    icon: (
+      <svg
+        className="w-5 h-5"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+        />
+      </svg>
+    ),
+  },
+  {
     label: "Elecciones",
     href: "/dashboard/elecciones",
     roles: [UserRole.ESTUDIANTE],
@@ -593,6 +694,26 @@ const menuItems: MenuItem[] = [
           strokeLinejoin="round"
           strokeWidth={2}
           d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+        />
+      </svg>
+    ),
+  },
+  {
+    label: "Roles y permisos",
+    href: "/dashboard/roles-permisos",
+    roles: [UserRole.ADMIN],
+    icon: (
+      <svg
+        className="w-5 h-5"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M12 11c0 1.657-1.343 3-3 3s-3-1.343-3-3 1.343-3 3-3 3 1.343 3 3zm0 0h8m-4 0v3m-4-6v3M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"
         />
       </svg>
     ),
@@ -847,12 +968,56 @@ const menuItems: MenuItem[] = [
   },
 ];
 
+const MODULO_POR_RUTA: Record<string, string> = {
+  "/dashboard/estudiantes": "estudiantes",
+  "/dashboard/matriculas": "matriculas",
+  "/dashboard/kardex": "kardex",
+  "/dashboard/grados": "grados",
+  "/dashboard/materias": "materias",
+  "/dashboard/niveles-turnos": "niveles_turnos",
+  "/dashboard/periodos": "periodos",
+  "/dashboard/gestion-educativa": "gestion_educativa",
+  "/dashboard/planificacion/carga": "docentes",
+  "/dashboard/asignaciones": "docentes",
+  "/dashboard/planificacion/horario": "horarios",
+  "/dashboard/horarios": "horarios",
+  "/dashboard/calificaciones": "calificaciones",
+  "/dashboard/calificaciones/libro": "calificaciones",
+  "/dashboard/asistencias": "asistencias",
+  "/dashboard/competencias": "competencias",
+  "/dashboard/docentes": "docentes",
+  "/dashboard/personal-administrativo": "personal_administrativo",
+  "/dashboard/padres": "padres",
+  "/dashboard/auxiliares": "permisos_auxiliares",
+  "/dashboard/bibliotecarios": "bibliotecarios",
+  "/dashboard/usuarios": "usuarios",
+  "/dashboard/permisos-auxiliares": "permisos_auxiliares",
+  "/dashboard/mis-permisos": "permisos_auxiliares",
+  "/dashboard/biblioteca": "biblioteca",
+  "/dashboard/biblioteca/estadisticas": "prestamos",
+  "/dashboard/estudiante/biblioteca": "biblioteca",
+  "/dashboard/prestamos": "prestamos",
+  "/dashboard/auditoria": "auditoria",
+  "/dashboard/roles-permisos": "roles_permisos",
+  "/dashboard/configuraciones": "configuraciones",
+  "/dashboard/instituciones": "instituciones",
+  "/dashboard/elecciones": "elecciones",
+  "/dashboard/elecciones-admin": "elecciones",
+  "/dashboard/chat": "chat",
+  "/dashboard/chat-admin": "chat_supervision",
+  "/dashboard/docente/competencias": "calificaciones",
+  "/dashboard/docente/actividades": "calificaciones",
+};
+
 const SECCION_POR_RUTA: Record<string, string> = {
   "/dashboard/matriculas": "Académico",
   "/dashboard/estudiantes": "Académico",
+  "/dashboard/kardex": "Académico",
   "/dashboard/grados": "Académico",
   "/dashboard/materias": "Académico",
   "/dashboard/periodos": "Académico",
+  "/dashboard/niveles-turnos": "Académico",
+  "/dashboard/gestion-educativa": "Académico",
   "/dashboard/asignaciones": "Planificación",
   "/dashboard/horarios": "Planificación",
   "/dashboard/planificacion": "Planificación",
@@ -875,6 +1040,7 @@ const SECCION_POR_RUTA: Record<string, string> = {
   "/dashboard/padre/hijos": "Mis hijos",
   "/dashboard/padre/horarios": "Mis hijos",
   "/dashboard/docentes": "Personas y cuentas",
+  "/dashboard/personal-administrativo": "Personas y cuentas",
   "/dashboard/padres": "Personas y cuentas",
   "/dashboard/auxiliares": "Personas y cuentas",
   "/dashboard/bibliotecarios": "Personas y cuentas",
@@ -885,11 +1051,13 @@ const SECCION_POR_RUTA: Record<string, string> = {
   "/dashboard/prestamos": "Biblioteca",
   "/dashboard/biblioteca/estadisticas": "Biblioteca",
   "/dashboard/estudiante/biblioteca": "Biblioteca",
+  "/dashboard/instituciones": "Institución",
   "/dashboard/elecciones": "Institución",
   "/dashboard/elecciones-admin": "Institución",
   "/dashboard/chat": "Comunicación",
   "/dashboard/chat-admin": "Comunicación",
   "/dashboard/auditoria": "Sistema",
+  "/dashboard/roles-permisos": "Sistema",
 };
 
 const ORDEN_SECCIONES = [
@@ -916,21 +1084,49 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const { user } = useAuth();
   const { modulos, loading: modulosLoading } = useModulosActivos();
 
+  // Solo la ruta más específica queda resaltada. Así "Libro de notas"
+  // (/calificaciones/libro) no marca también "Calificaciones".
   const esItemActivo = (href: string) => {
     if (!pathname) return false;
-    if (pathname === href || pathname.startsWith(`${href}/`)) return true;
 
-    return Object.entries(ALIAS_DE_RUTA).some(
-      ([prefijo, destino]) =>
-        destino === href &&
-        (pathname === prefijo || pathname.startsWith(`${prefijo}/`)),
+    const candidatos = menuItems
+      .map((item) => item.href)
+      .filter((ruta) =>
+        ruta === "/dashboard"
+          ? pathname === ruta
+          : pathname === ruta || pathname.startsWith(`${ruta}/`),
+      );
+
+    const alias = Object.entries(ALIAS_DE_RUTA).find(
+      ([prefijo]) => pathname === prefijo || pathname.startsWith(`${prefijo}/`),
     );
+
+    if (alias) {
+      candidatos.push(alias[1]);
+    }
+
+    if (candidatos.length === 0) return false;
+
+    const rutaGanadora = candidatos.reduce((masLarga, ruta) =>
+      ruta.length > masLarga.length ? ruta : masLarga,
+    );
+
+    return href === rutaGanadora;
   };
 
-  // Filtrar items del menú según el rol del usuario y módulos activos
+  // Los módulos de gestión se muestran según permisos; las rutas personales
+  // conservan su rol de identidad y sus reglas de pertenencia.
   const visibleMenuItems = menuItems.filter((item) => {
     if (!user) return false;
-    if (!item.roles.includes(user.role)) return false;
+    if (item.href === "/dashboard") return true;
+
+    const moduloPermiso = MODULO_POR_RUTA[item.href];
+    const tienePermiso = moduloPermiso
+      ? (user.permisos?.[moduloPermiso]?.includes("view") ?? false)
+      : false;
+    const tieneRol = item.roles.includes(user.role as UserRole);
+
+    if (moduloPermiso ? !tienePermiso : !tieneRol) return false;
 
     // Si el item tiene un módulo asociado, verificar si está activo
     if (item.modulo && !modulosLoading) {

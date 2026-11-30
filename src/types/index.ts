@@ -4,6 +4,8 @@ export interface User {
   email: string;
   name: string;
   role: UserRole;
+  role_label?: string;
+  permisos?: Record<string, string[]>;
   avatar?: string;
   isActive?: boolean;
   createdAt: string;

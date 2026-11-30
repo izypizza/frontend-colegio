@@ -47,11 +47,18 @@ export const PermissionGuard = ({
     );
   }
 
-  // Verificar si el usuario tiene uno de los roles requeridos
+  // Verificar roles y permisos efectivos del rol
   const hasRequiredRole =
     requiredRoles.length === 0 || requiredRoles.includes(user.role as UserRole);
 
-  if (!hasRequiredRole) {
+  const hasRequiredPermission =
+    requiredPermissions.length === 0 ||
+    requiredPermissions.every((permiso) => {
+      const [modulo, accion = "view"] = permiso.split(".");
+      return user.permisos?.[modulo]?.includes(accion) ?? false;
+    });
+
+  if (!hasRequiredRole || !hasRequiredPermission) {
     // Si hay un fallback personalizado, mostrarlo
     if (fallback) {
       return <>{fallback}</>;
@@ -67,7 +74,11 @@ export const PermissionGuard = ({
       <div className="p-6">
         <Alert
           type="error"
-          message={`No tiene permisos para acceder a este contenido. Roles requeridos: ${requiredRoles.join(', ')}`}
+          message={
+            requiredPermissions.length > 0
+              ? `No tiene permisos para acceder a este contenido. Permisos requeridos: ${requiredPermissions.join(", ")}`
+              : `No tiene permisos para acceder a este contenido. Roles requeridos: ${requiredRoles.join(", ")}`
+          }
         />
         <div className="mt-4 text-sm text-gray-600">
           <p>Su rol actual: <span className="font-semibold">{user.role}</span></p>

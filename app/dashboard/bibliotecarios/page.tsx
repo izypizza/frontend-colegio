@@ -209,7 +209,7 @@ export default function BibliotecariosPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN]}
+      requiredPermissions={["bibliotecarios.view"]}
       fallback={
         <div className="p-6">
           <Alert

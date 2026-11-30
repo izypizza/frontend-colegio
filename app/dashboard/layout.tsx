@@ -4,6 +4,7 @@ import { DashboardLayout } from "@/src/components/layout";
 import { ROUTES } from "@/src/config/constants";
 import { AuthProvider, useAuth, useRequireAuth } from "@/src/features/auth";
 import { ThemeProvider } from "@/src/contexts/ThemeContext";
+import { ToastProvider } from "@/src/contexts/ToastContext";
 import { useSystemKeepAlive } from "@/src/hooks/useSystemWakeUp";
 import { useRouter } from "next/navigation";
 
@@ -46,7 +47,9 @@ export default function DashboardRootLayout({
   return (
     <AuthProvider>
       <ThemeProvider>
-        <DashboardLayoutWrapper>{children}</DashboardLayoutWrapper>
+        <ToastProvider>
+          <DashboardLayoutWrapper>{children}</DashboardLayoutWrapper>
+        </ToastProvider>
       </ThemeProvider>
     </AuthProvider>
   );

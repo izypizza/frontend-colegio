@@ -704,6 +704,7 @@ export default function DashboardPage() {
       items: [
         { etiqueta: "Libro de notas", href: "/dashboard/calificaciones/libro" },
         { etiqueta: "Calificaciones", href: "/dashboard/calificaciones" },
+        { etiqueta: "Kardex estudiantil", href: "/dashboard/kardex" },
         { etiqueta: "Asistencias", href: "/dashboard/asistencias" },
         { etiqueta: "Planificación", href: "/dashboard/planificacion" },
         { etiqueta: "Competencias", href: "/dashboard/competencias" },
@@ -715,6 +716,10 @@ export default function DashboardPage() {
         { etiqueta: "Estudiantes", href: "/dashboard/estudiantes" },
         { etiqueta: "Matrículas", href: "/dashboard/matriculas" },
         { etiqueta: "Docentes", href: "/dashboard/docentes" },
+        {
+          etiqueta: "Personal administrativo",
+          href: "/dashboard/personal-administrativo",
+        },
         { etiqueta: "Padres", href: "/dashboard/padres" },
         { etiqueta: "Usuarios", href: "/dashboard/usuarios" },
       ],
@@ -722,9 +727,13 @@ export default function DashboardPage() {
     {
       grupo: "Institución",
       items: [
+        { etiqueta: "Instituciones", href: "/dashboard/instituciones" },
+        { etiqueta: "Niveles y turnos", href: "/dashboard/niveles-turnos" },
         { etiqueta: "Grados y secciones", href: "/dashboard/grados" },
         { etiqueta: "Materias", href: "/dashboard/materias" },
         { etiqueta: "Periodos", href: "/dashboard/periodos" },
+        { etiqueta: "Gestión educativa", href: "/dashboard/gestion-educativa" },
+        { etiqueta: "Roles y permisos", href: "/dashboard/roles-permisos" },
         { etiqueta: "Biblioteca", href: "/dashboard/biblioteca" },
         { etiqueta: "Configuraciones", href: "/dashboard/configuraciones" },
       ],

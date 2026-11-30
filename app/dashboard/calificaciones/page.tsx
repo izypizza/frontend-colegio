@@ -462,13 +462,7 @@ export default function CalificacionesPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[
-        UserRole.ADMIN,
-        UserRole.AUXILIAR,
-        UserRole.DOCENTE,
-        UserRole.ESTUDIANTE,
-        UserRole.PADRE,
-      ]}
+      requiredPermissions={["calificaciones.view"]}
       fallback={
         <div className="p-6">
           <Alert

@@ -10,21 +10,23 @@ import {
   Pagination,
   CredencialTemporalModal,
 } from "@/src/components/ui";
-import { userManagementService } from "@/src/lib/services";
-import { User, PersonaSinUsuario, CreateUserPayload } from "@/src/types/models";
+import { roleService, userManagementService } from "@/src/lib/services";
+import {
+  User,
+  PersonaSinUsuario,
+  CreateUserPayload,
+  RoleOption,
+} from "@/src/types/models";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/src/features/auth";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { usePagination } from "@/src/hooks/usePagination";
-import { usePermissions } from "@/src/hooks/usePermissions";
 import { useRestablecerPassword } from "@/src/hooks/useRestablecerPassword";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 
 export default function UsuariosPage() {
   const { user } = useAuth();
-  const permissions = usePermissions("usuarios");
   const { error, success, setError, setSuccess, handleError } =
     useErrorHandler();
   const {
@@ -59,7 +61,15 @@ export default function UsuariosPage() {
   } = usePagination(50);
 
   const [users, setUsers] = useState<User[]>([]);
+  const [roles, setRoles] = useState<RoleOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
+  const [createUserData, setCreateUserData] = useState({
+    name: "",
+    email: "",
+    password: "",
+    role_id: "",
+  });
   const [activeTab, setActiveTab] = useState<"usuarios" | "sin-usuario">(
     "usuarios",
   );
@@ -75,6 +85,7 @@ export default function UsuariosPage() {
     name: "",
     email: "",
     password: "",
+    role_id: "",
   });
   const [estudianteEstado, setEstudianteEstado] = useState<
     "activo" | "suspendido" | "egresado"
@@ -89,6 +100,7 @@ export default function UsuariosPage() {
 
   useEffect(() => {
     fetchUsers();
+    fetchRoleOptions();
     if (activeTab === "sin-usuario") {
       fetchTodasPersonasSinUsuario();
     }
@@ -123,10 +135,19 @@ export default function UsuariosPage() {
         const usersArray = Array.isArray(data) ? data : data?.data || [];
         setUsers(usersArray);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al cargar usuarios");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchRoleOptions = async () => {
+    try {
+      const opciones = await roleService.opciones();
+      setRoles(opciones);
+    } catch (err: unknown) {
+      handleError(err, "Error al cargar los roles activos");
     }
   };
 
@@ -139,7 +160,7 @@ export default function UsuariosPage() {
         userManagementService.getPersonasSinUsuario("padre"),
       ]);
       setTodasPersonasSinUsuario({ estudiantes, docentes, padres });
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al cargar personas sin usuario");
     } finally {
       setLoading(false);
@@ -173,7 +194,30 @@ export default function UsuariosPage() {
       await userManagementService.create(payload);
       setSuccess(`Usuario creado para ${persona.nombre_completo}`);
       await fetchTodasPersonasSinUsuario();
-    } catch (err: any) {
+    } catch (err: unknown) {
+      handleError(err, "Error al crear usuario");
+    }
+  };
+
+  const handleCreateStandaloneUser = async () => {
+    if (!createUserData.role_id) {
+      setError("Selecciona un rol activo.");
+      return;
+    }
+
+    try {
+      await userManagementService.create({
+        name: createUserData.name,
+        email: createUserData.email,
+        password: createUserData.password,
+        role_id: Number(createUserData.role_id),
+        is_active: true,
+      });
+      setSuccess("Usuario creado exitosamente");
+      setIsCreateUserModalOpen(false);
+      setCreateUserData({ name: "", email: "", password: "", role_id: "" });
+      await fetchUsers();
+    } catch (err: unknown) {
       handleError(err, "Error al crear usuario");
     }
   };
@@ -184,6 +228,7 @@ export default function UsuariosPage() {
       name: user.name,
       email: user.email,
       password: "",
+      role_id: String(user.role_id),
     });
     openEditModal();
   };
@@ -192,7 +237,12 @@ export default function UsuariosPage() {
     if (!editingUser) return;
 
     try {
-      const payload: any = {
+      const payload: {
+        name: string;
+        email: string;
+        password?: string;
+        role_id?: number;
+      } = {
         name: editFormData.name,
         email: editFormData.email,
       };
@@ -200,13 +250,16 @@ export default function UsuariosPage() {
       if (editFormData.password) {
         payload.password = editFormData.password;
       }
+      if (!editingUser.persona && editFormData.role_id) {
+        payload.role_id = Number(editFormData.role_id);
+      }
 
       await userManagementService.update(editingUser.id, payload);
       setSuccess("Usuario actualizado exitosamente");
       closeEditModal();
       await fetchUsers();
       setEditingUser(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al actualizar usuario");
     }
   };
@@ -219,7 +272,7 @@ export default function UsuariosPage() {
       await userManagementService.toggleActive(user.id);
       setSuccess(`Usuario ${action}do exitosamente`);
       await fetchUsers();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al cambiar estado del usuario");
     }
   };
@@ -269,7 +322,7 @@ export default function UsuariosPage() {
       closeEstadoModal();
       await fetchUsers();
       setEditingUser(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al actualizar estado");
     }
   };
@@ -315,7 +368,7 @@ export default function UsuariosPage() {
     return matchesSearch && matchesTipo;
   });
 
-  const getRoleBadge = (role: string) => {
+  const getRoleBadge = (role: string, label = role) => {
     const colors: Record<string, string> = {
       admin: "bg-red-100 text-red-800",
       auxiliar: "bg-purple-100 text-purple-800",
@@ -330,7 +383,7 @@ export default function UsuariosPage() {
           colors[role] || "bg-gray-100 text-gray-800"
         }`}
       >
-        {role}
+        {label}
       </span>
     );
   };
@@ -372,7 +425,7 @@ export default function UsuariosPage() {
     {
       key: "nombre",
       label: "Nombre Completo",
-      render: (_value: unknown, persona: any) => (
+      render: (_value: unknown, persona: PersonaSinUsuario) => (
         <div>
           <div className="font-medium">{persona.nombre_completo}</div>
           <div className="text-sm text-gray-500">DNI: {persona.dni}</div>
@@ -382,12 +435,18 @@ export default function UsuariosPage() {
     {
       key: "tipo",
       label: "Tipo",
-      render: (_value: unknown, persona: any) => getTipoBadge(persona.tipo),
+      render: (_value: unknown, persona: PersonaSinUsuario) =>
+        getTipoBadge(
+          (persona.tipo ?? "estudiante") as
+            | "docente"
+            | "padre"
+            | "estudiante",
+        ),
     },
     {
       key: "info",
       label: "Información",
-      render: (_value: unknown, persona: any) => (
+      render: (_value: unknown, persona: PersonaSinUsuario) => (
         <div className="text-sm text-gray-600">
           {persona.email && <div>Email: {persona.email}</div>}
           {persona.seccion && (
@@ -405,11 +464,19 @@ export default function UsuariosPage() {
     {
       key: "acciones",
       label: "Acciones",
-      render: (_value: unknown, persona: any) => (
+      render: (_value: unknown, persona: PersonaSinUsuario) => (
         <Button
           variant="primary"
           size="sm"
-          onClick={() => handleAsignarUsuarioRapido(persona, persona.tipo)}
+          onClick={() =>
+            handleAsignarUsuarioRapido(
+              persona,
+              (persona.tipo ?? "estudiante") as
+                | "docente"
+                | "padre"
+                | "estudiante",
+            )
+          }
         >
           Asignar Usuario
         </Button>
@@ -431,7 +498,8 @@ export default function UsuariosPage() {
     {
       key: "role",
       label: "Rol",
-      render: (_value: unknown, user: User) => getRoleBadge(user.role),
+      render: (_value: unknown, user: User) =>
+        getRoleBadge(user.role, user.role_label || user.role),
     },
     {
       key: "persona",
@@ -534,12 +602,12 @@ export default function UsuariosPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN]}
+      requiredPermissions={["usuarios.view"]}
       fallback={
         <div className="p-6">
           <Alert
             type="error"
-            message="No tiene permisos para acceder a esta página. Solo los administradores pueden gestionar usuarios."
+            message="No tiene permiso para gestionar usuarios."
           />
         </div>
       }
@@ -554,6 +622,12 @@ export default function UsuariosPage() {
               Administra los usuarios del sistema y sus accesos
             </p>
           </div>
+          <Button
+            onClick={() => setIsCreateUserModalOpen(true)}
+            disabled={roles.length === 0}
+          >
+            Crear usuario
+          </Button>
         </div>
 
         {error && (
@@ -616,12 +690,11 @@ export default function UsuariosPage() {
                   onChange={(e) => setFilterRole(e.target.value)}
                 >
                   <option value="">Todos los roles</option>
-                  <option value="admin">Admin</option>
-                  <option value="auxiliar">Auxiliar</option>
-                  <option value="docente">Docente</option>
-                  <option value="padre">Padre</option>
-                  <option value="estudiante">Estudiante</option>
-                  <option value="bibliotecario">Bibliotecario</option>
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.nombre}>
+                      {role.etiqueta}
+                    </option>
+                  ))}
                 </select>
                 <select
                   className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -698,7 +771,7 @@ export default function UsuariosPage() {
                     className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     value={filterTipoPersona}
                     onChange={(e) =>
-                      setFilterTipoPersona(e.target.value as any)
+                      setFilterTipoPersona(e.target.value as "todos" | "estudiante" | "docente" | "padre")
                     }
                   >
                     <option value="todos">Todos los tipos</option>
@@ -755,6 +828,12 @@ export default function UsuariosPage() {
                 setEditFormData({ ...editFormData, name: e.target.value })
               }
               required
+              disabled={Boolean(editingUser?.persona)}
+              helperText={
+                editingUser?.persona
+                  ? "El nombre se edita desde el módulo de la persona (Estudiantes, Docentes o Padres)."
+                  : undefined
+              }
             />
 
             <Input
@@ -765,7 +844,33 @@ export default function UsuariosPage() {
                 setEditFormData({ ...editFormData, email: e.target.value })
               }
               required
+              helperText="Si la cuenta está vinculada a un docente o apoderado, el correo también se actualiza allí."
             />
+
+            {editingUser && !editingUser.persona && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Rol
+                </label>
+                <select
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                  value={editFormData.role_id}
+                  onChange={(e) =>
+                    setEditFormData({
+                      ...editFormData,
+                      role_id: e.target.value,
+                    })
+                  }
+                  required
+                >
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.etiqueta}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <Input
               label="Nueva Contraseña (dejar vacío para no cambiar)"
@@ -782,6 +887,86 @@ export default function UsuariosPage() {
                 Cancelar
               </Button>
               <Button onClick={handleUpdateUser}>Actualizar</Button>
+            </div>
+          </div>
+        </Modal>
+
+        <Modal
+          isOpen={isCreateUserModalOpen}
+          onClose={() => setIsCreateUserModalOpen(false)}
+          title="Crear usuario"
+        >
+          <div className="space-y-4">
+            <Input
+              label="Nombre"
+              value={createUserData.name}
+              onChange={(e) =>
+                setCreateUserData({ ...createUserData, name: e.target.value })
+              }
+              required
+            />
+            <Input
+              label="Email"
+              type="email"
+              value={createUserData.email}
+              onChange={(e) =>
+                setCreateUserData({ ...createUserData, email: e.target.value })
+              }
+              required
+            />
+            <Input
+              label="Contraseña"
+              type="password"
+              value={createUserData.password}
+              onChange={(e) =>
+                setCreateUserData({
+                  ...createUserData,
+                  password: e.target.value,
+                })
+              }
+              required
+            />
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Rol
+              </label>
+              <select
+                className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                value={createUserData.role_id}
+                onChange={(e) =>
+                  setCreateUserData({
+                    ...createUserData,
+                    role_id: e.target.value,
+                  })
+                }
+                required
+              >
+                <option value="">Selecciona un rol</option>
+                {roles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => setIsCreateUserModalOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                onClick={handleCreateStandaloneUser}
+                disabled={
+                  !createUserData.name ||
+                  !createUserData.email ||
+                  !createUserData.password ||
+                  !createUserData.role_id
+                }
+              >
+                Crear
+              </Button>
             </div>
           </div>
         </Modal>
@@ -826,7 +1011,7 @@ export default function UsuariosPage() {
               <select
                 className="w-full px-3 py-2 border border-gray-300 rounded-md"
                 value={estudianteEstado}
-                onChange={(e) => setEstudianteEstado(e.target.value as any)}
+                onChange={(e) => setEstudianteEstado(e.target.value as "activo" | "suspendido" | "egresado")}
               >
                 <option value="activo">Activo</option>
                 <option value="suspendido">Suspendido</option>
@@ -873,7 +1058,10 @@ export default function UsuariosPage() {
                   <div>
                     <p className="text-sm text-gray-500">Rol</p>
                     <p className="font-medium">
-                      {getRoleBadge(viewingUser.role)}
+                      {getRoleBadge(
+                        viewingUser.role,
+                        viewingUser.role_label || viewingUser.role,
+                      )}
                     </p>
                   </div>
                   <div>

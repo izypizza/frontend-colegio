@@ -65,14 +65,20 @@ export function SelectBuscable({
     const rect = boton.current?.getBoundingClientRect();
     if (!rect) return;
 
-    const altoEstimado = 300;
+    const margen = 8;
+    const altoEstimado = Math.min(320, window.innerHeight - 32);
+    const ancho = Math.min(rect.width, window.innerWidth - margen * 2);
     const espacioAbajo = window.innerHeight - rect.bottom;
     const top =
       espacioAbajo < altoEstimado && rect.top > altoEstimado
         ? rect.top - altoEstimado - 4
         : rect.bottom + 4;
 
-    setPosicion({ top, left: rect.left, width: rect.width });
+    setPosicion({
+      top: Math.max(margen, Math.min(top, window.innerHeight - altoEstimado - margen)),
+      left: Math.max(margen, Math.min(rect.left, window.innerWidth - ancho - margen)),
+      width: ancho,
+    });
   }, []);
 
   useEffect(() => {
@@ -144,7 +150,10 @@ export function SelectBuscable({
         aria-expanded={abierto}
         className="w-full flex items-center justify-between gap-2 px-4 py-2 border border-gray-300 rounded-lg bg-white text-left text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
       >
-        <span className={seleccionada ? "" : "text-gray-500"}>
+        <span
+          className={`min-w-0 flex-1 truncate text-left ${seleccionada ? "" : "text-gray-500"}`}
+          title={seleccionada ? seleccionada.etiqueta : vacio}
+        >
           {seleccionada ? seleccionada.etiqueta : vacio}
         </span>
         <svg

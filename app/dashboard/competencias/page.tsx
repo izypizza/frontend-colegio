@@ -213,7 +213,7 @@ export default function CompetenciasPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN, UserRole.AUXILIAR]}
+      requiredPermissions={["competencias.view"]}
       fallback={
         <div className="p-6">
           <Alert type="error" message="No tiene permisos para esta página." />

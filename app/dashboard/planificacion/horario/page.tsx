@@ -236,18 +236,26 @@ export default function HorariosPage() {
     evento?.preventDefault();
 
     if (
-      !formulario.seccion_id ||
       !formulario.materia_id ||
       !formulario.dia ||
       !formulario.hora_inicio ||
       !formulario.hora_fin
     ) {
-      setError("Completa sección, curso, día y las horas del bloque.");
+      setError("Completa curso, día y las horas del bloque.");
       return;
     }
 
-    const datos = {
-      seccion_id: parseInt(formulario.seccion_id),
+    if (!editingItem && !formulario.seccion_id) {
+      setError("Elige la sección del bloque.");
+      return;
+    }
+
+    if (formulario.hora_fin <= formulario.hora_inicio) {
+      setError("La hora de fin debe ser posterior a la hora de inicio.");
+      return;
+    }
+
+    const datosEditables = {
       materia_id: parseInt(formulario.materia_id),
       dia: formulario.dia,
       hora_inicio: formulario.hora_inicio,
@@ -256,15 +264,18 @@ export default function HorariosPage() {
 
     try {
       if (editingItem) {
-        await horarioService.update(editingItem.id, datos);
+        await horarioService.update(editingItem.id, datosEditables);
         handleSuccess("Bloque actualizado.");
       } else {
-        await horarioService.create(datos);
+        await horarioService.create({
+          ...datosEditables,
+          seccion_id: parseInt(formulario.seccion_id),
+        });
         handleSuccess("Bloque registrado.");
       }
 
       close();
-      cargarHorarios(String(datos.seccion_id));
+      cargarHorarios(seccionSeleccionada);
     } catch (err) {
       handleError(err, "No se pudo guardar el bloque");
     }
@@ -303,12 +314,7 @@ export default function HorariosPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[
-        UserRole.ADMIN,
-        UserRole.AUXILIAR,
-        UserRole.DOCENTE,
-        UserRole.ESTUDIANTE,
-      ]}
+      requiredPermissions={["horarios.view"]}
       fallback={
         <div className="p-6">
           <Alert
@@ -469,16 +475,24 @@ export default function HorariosPage() {
               />
             )}
 
-            <SelectBuscable
-              label="Sección"
-              opciones={opcionesSecciones}
-              valor={formulario.seccion_id}
-              onChange={(valor) =>
-                setFormulario({ ...formulario, seccion_id: valor })
-              }
-              placeholder="Buscar sección..."
-              required
-            />
+            <div>
+              <SelectBuscable
+                label="Sección"
+                opciones={opcionesSecciones}
+                valor={formulario.seccion_id}
+                onChange={(valor) =>
+                  setFormulario({ ...formulario, seccion_id: valor })
+                }
+                placeholder="Buscar sección..."
+                disabled
+                required
+              />
+              <p className="mt-1 text-xs text-gray-500">
+                {editingItem
+                  ? "La sección no se puede cambiar. Si el bloque está en el aula equivocada, elimínalo y créalo de nuevo."
+                  : "El bloque se creará en la sección seleccionada en la página."}
+              </p>
+            </div>
 
             <SelectBuscable
               label="Curso"

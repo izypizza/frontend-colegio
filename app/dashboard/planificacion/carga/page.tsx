@@ -255,7 +255,7 @@ export default function AsignacionesPage() {
   }, []);
 
   return (
-    <PermissionGuard requiredRoles={[UserRole.ADMIN]}>
+    <PermissionGuard requiredPermissions={["docentes.view"]}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>

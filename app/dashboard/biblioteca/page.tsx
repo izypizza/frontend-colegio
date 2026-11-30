@@ -337,7 +337,7 @@ export default function LibrosPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN, UserRole.BIBLIOTECARIO]}
+      requiredPermissions={["biblioteca.view"]}
       fallback={
         <NoPermission
           message="No tiene permisos para acceder a la biblioteca"

@@ -10,11 +10,20 @@ import {
   EstadisticasMatricula,
   Grado,
   Horario,
+  Institucion,
+  KardexData,
+  KardexEstudianteResumen,
   Materia,
   Matricula,
+  Nivel,
   Padre,
   PeriodoAcademico,
+  Permiso,
+  PersonalAdministrativo,
+  Role,
+  RoleOption,
   Seccion,
+  Turno,
   VacanteSeccion,
 } from "@/src/types/models";
 
@@ -147,9 +156,14 @@ export const docenteService = new CrudService<Docente>("/docentes");
 
 // Padre Service with extra methods
 class PadreServiceExtended extends CrudService<Padre> {
-  async asociarEstudiante(padreId: number, estudianteId: number): Promise<any> {
+  async asociarEstudiante(
+    padreId: number,
+    estudianteId: number,
+    parentesco: string,
+  ): Promise<any> {
     return await apiClient.post(`/padres/${padreId}/asociar-estudiante`, {
       estudiante_id: estudianteId,
+      parentesco,
     });
   }
 
@@ -338,6 +352,7 @@ class MatriculaServiceExtended {
     datos: {
       seccion_id?: number;
       estado?: string;
+      tipo?: string;
       observacion?: string;
     },
   ): Promise<{ message: string; matricula: Matricula }> {
@@ -403,6 +418,518 @@ export const anioEscolarService = {
     anio: number,
   ): Promise<{ message: string; anio_escolar: AnioEscolar }> => {
     return await apiClient.post("/anios-escolares", { anio });
+  },
+};
+
+export interface ResumenGestionEducativa {
+  total: number;
+  ultimo_anio: number;
+  abierto: number | null;
+  abierto_id: number | null;
+  matriculados: number;
+  periodos: number;
+}
+
+export interface RespuestaGestionEducativa {
+  data: AnioEscolar[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  resumen: ResumenGestionEducativa;
+}
+
+interface DatosAnioEscolar {
+  anio: number;
+  fecha_inicio: string;
+  fecha_fin: string;
+}
+
+export const gestionEducativaService = {
+  listar: async (
+    params: {
+      page?: number;
+      per_page?: number;
+      buscar?: string;
+      estado?: string;
+    } = {},
+  ): Promise<RespuestaGestionEducativa> => {
+    return await apiClient.get<RespuestaGestionEducativa>("/gestion-educativa", {
+      params,
+    });
+  },
+
+  crear: async (
+    datos: DatosAnioEscolar,
+  ): Promise<{ message: string; anio_escolar: AnioEscolar }> => {
+    return await apiClient.post("/gestion-educativa", datos);
+  },
+
+  actualizar: async (
+    id: number,
+    datos: DatosAnioEscolar,
+  ): Promise<{ message: string; anio_escolar: AnioEscolar }> => {
+    return await apiClient.put(`/gestion-educativa/${id}`, datos);
+  },
+
+  cambiarEstado: async (
+    id: number,
+    estado: AnioEscolar["estado"],
+  ): Promise<{
+    message: string;
+    anio_escolar: AnioEscolar;
+    cerrados: number[];
+  }> => {
+    return await apiClient.post(`/gestion-educativa/${id}/estado`, { estado });
+  },
+
+  eliminar: async (id: number): Promise<{ message: string }> => {
+    return await apiClient.delete(`/gestion-educativa/${id}`);
+  },
+
+  exportarExcel: async (): Promise<Blob> => {
+    return await apiClient.get<Blob>("/gestion-educativa/export/excel", {
+      responseType: "blob",
+    });
+  },
+
+  exportarPdf: async (): Promise<Blob> => {
+    return await apiClient.get<Blob>("/gestion-educativa/export/pdf", {
+      responseType: "blob",
+    });
+  },
+};
+
+export interface ResumenInstituciones {
+  total: number;
+  activas: number;
+  inactivas: number;
+  principal: string | null;
+  principal_id: number | null;
+}
+
+export interface RespuestaInstituciones {
+  data: Institucion[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  resumen: ResumenInstituciones;
+}
+
+export interface DatosInstitucion {
+  nombre: string;
+  siglas?: string | null;
+  codigo_modular?: string | null;
+  ruc?: string | null;
+  direccion?: string | null;
+  telefono?: string | null;
+  email?: string | null;
+  web?: string | null;
+  director?: string | null;
+  nivel?: string | null;
+  estado?: "activo" | "inactivo";
+  es_principal?: boolean;
+}
+
+export const institucionService = {
+  listar: async (
+    params: {
+      page?: number;
+      per_page?: number;
+      buscar?: string;
+      estado?: string;
+    } = {},
+  ): Promise<RespuestaInstituciones> => {
+    return await apiClient.get<RespuestaInstituciones>("/instituciones", {
+      params,
+    });
+  },
+
+  crear: async (
+    datos: DatosInstitucion,
+  ): Promise<{ message: string; institucion: Institucion }> => {
+    return await apiClient.post("/instituciones", datos);
+  },
+
+  actualizar: async (
+    id: number,
+    datos: DatosInstitucion,
+  ): Promise<{ message: string; institucion: Institucion }> => {
+    return await apiClient.put(`/instituciones/${id}`, datos);
+  },
+
+  marcarPrincipal: async (
+    id: number,
+  ): Promise<{ message: string; institucion: Institucion }> => {
+    return await apiClient.post(`/instituciones/${id}/principal`);
+  },
+
+  cambiarEstado: async (
+    id: number,
+    estado: Institucion["estado"],
+  ): Promise<{ message: string; institucion: Institucion }> => {
+    return await apiClient.post(`/instituciones/${id}/estado`, { estado });
+  },
+
+  eliminar: async (id: number): Promise<{ message: string }> => {
+    return await apiClient.delete(`/instituciones/${id}`);
+  },
+
+  exportarExcel: async (): Promise<Blob> => {
+    return await apiClient.get<Blob>("/instituciones/export/excel", {
+      responseType: "blob",
+    });
+  },
+
+  exportarPdf: async (): Promise<Blob> => {
+    return await apiClient.get<Blob>("/instituciones/export/pdf", {
+      responseType: "blob",
+    });
+  },
+};
+
+export interface ResumenCatalogo {
+  total: number;
+  activos: number;
+  inactivos: number;
+}
+
+export interface RespuestaNiveles {
+  data: Nivel[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  resumen: ResumenCatalogo;
+}
+
+export interface RespuestaTurnos {
+  data: Turno[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  resumen: ResumenCatalogo;
+}
+
+export interface DatosCatalogo {
+  nombre: string;
+  orden?: number;
+  estado?: "activo" | "inactivo";
+}
+
+export const nivelService = {
+  listar: async (
+    params: {
+      page?: number;
+      per_page?: number;
+      buscar?: string;
+      estado?: string;
+    } = {},
+  ): Promise<RespuestaNiveles> => {
+    return await apiClient.get<RespuestaNiveles>("/niveles", { params });
+  },
+
+  crear: async (
+    datos: DatosCatalogo,
+  ): Promise<{ message: string; nivel: Nivel }> => {
+    return await apiClient.post("/niveles", datos);
+  },
+
+  actualizar: async (
+    id: number,
+    datos: DatosCatalogo,
+  ): Promise<{ message: string; nivel: Nivel }> => {
+    return await apiClient.put(`/niveles/${id}`, datos);
+  },
+
+  eliminar: async (id: number): Promise<{ message: string }> => {
+    return await apiClient.delete(`/niveles/${id}`);
+  },
+};
+
+export const turnoService = {
+  listar: async (
+    params: {
+      page?: number;
+      per_page?: number;
+      buscar?: string;
+      estado?: string;
+    } = {},
+  ): Promise<RespuestaTurnos> => {
+    return await apiClient.get<RespuestaTurnos>("/turnos", { params });
+  },
+
+  crear: async (
+    datos: DatosCatalogo,
+  ): Promise<{ message: string; turno: Turno }> => {
+    return await apiClient.post("/turnos", datos);
+  },
+
+  actualizar: async (
+    id: number,
+    datos: DatosCatalogo,
+  ): Promise<{ message: string; turno: Turno }> => {
+    return await apiClient.put(`/turnos/${id}`, datos);
+  },
+
+  eliminar: async (id: number): Promise<{ message: string }> => {
+    return await apiClient.delete(`/turnos/${id}`);
+  },
+};
+
+export const nivelesTurnosService = {
+  exportarExcel: async (): Promise<Blob> => {
+    return await apiClient.get<Blob>("/niveles-turnos/export/excel", {
+      responseType: "blob",
+    });
+  },
+
+  exportarPdf: async (): Promise<Blob> => {
+    return await apiClient.get<Blob>("/niveles-turnos/export/pdf", {
+      responseType: "blob",
+    });
+  },
+};
+
+export interface RespuestaKardex {
+  data: KardexEstudianteResumen[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+
+export const kardexService = {
+  listar: async (
+    params: {
+      page?: number;
+      per_page?: number;
+      buscar?: string;
+      estado?: string;
+      grado_id?: number;
+      seccion_id?: number;
+    } = {},
+  ): Promise<RespuestaKardex> => {
+    return await apiClient.get<RespuestaKardex>("/kardex", { params });
+  },
+
+  obtener: async (estudianteId: number): Promise<KardexData> => {
+    return await apiClient.get<KardexData>(`/kardex/${estudianteId}`);
+  },
+
+  exportarPdf: async (estudianteId: number): Promise<Blob> => {
+    return await apiClient.get<Blob>(
+      `/kardex/${estudianteId}/export/pdf`,
+      { responseType: "blob" },
+    );
+  },
+
+  exportarExcel: async (estudianteId: number): Promise<Blob> => {
+    return await apiClient.get<Blob>(
+      `/kardex/${estudianteId}/export/excel`,
+      { responseType: "blob" },
+    );
+  },
+};
+
+export interface DatosRole {
+  nombre: string;
+  etiqueta: string;
+  descripcion?: string | null;
+  estado?: "activo" | "inactivo";
+}
+
+export interface RespuestaRoles {
+  data: Role[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+
+export interface RespuestaPermisos {
+  data: Permiso[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  modulos: string[];
+  acciones: Permiso["accion"][];
+}
+
+export interface PermisosDelRole {
+  role: Role;
+  permisos: Permiso[];
+  asignados: number[];
+}
+
+export const roleService = {
+  opciones: async (): Promise<RoleOption[]> => {
+    const response = await apiClient.get<{ data: RoleOption[] }>("/roles/opciones");
+    return response.data;
+  },
+
+  listar: async (
+    params: {
+      page?: number;
+      per_page?: number;
+      buscar?: string;
+      estado?: string;
+    } = {},
+  ): Promise<RespuestaRoles> => {
+    return await apiClient.get<RespuestaRoles>("/roles", { params });
+  },
+
+  crear: async (
+    datos: DatosRole,
+  ): Promise<{ message: string; role: Role }> => {
+    return await apiClient.post("/roles", datos);
+  },
+
+  actualizar: async (
+    id: number,
+    datos: Partial<DatosRole>,
+  ): Promise<{ message: string; role: Role }> => {
+    return await apiClient.put(`/roles/${id}`, datos);
+  },
+
+  eliminar: async (id: number): Promise<{ message: string }> => {
+    return await apiClient.delete(`/roles/${id}`);
+  },
+
+  obtenerPermisos: async (id: number): Promise<PermisosDelRole> => {
+    return await apiClient.get<PermisosDelRole>(`/roles/${id}/permisos`);
+  },
+
+  actualizarPermisos: async (
+    id: number,
+    permiso_ids: number[],
+  ): Promise<{ message: string; asignados: number[] }> => {
+    return await apiClient.put(`/roles/${id}/permisos`, { permiso_ids });
+  },
+};
+
+export interface DatosPermiso {
+  modulo: string;
+  accion: Permiso["accion"];
+  etiqueta: string;
+  descripcion?: string | null;
+}
+
+export const permisoService = {
+  listar: async (
+    params: {
+      page?: number;
+      per_page?: number;
+      buscar?: string;
+      modulo?: string;
+    } = {},
+  ): Promise<RespuestaPermisos> => {
+    return await apiClient.get<RespuestaPermisos>("/permisos", { params });
+  },
+
+  crear: async (
+    datos: DatosPermiso,
+  ): Promise<{ message: string; permiso: Permiso }> => {
+    return await apiClient.post("/permisos", datos);
+  },
+
+  actualizar: async (
+    id: number,
+    datos: Partial<DatosPermiso>,
+  ): Promise<{ message: string; permiso: Permiso }> => {
+    return await apiClient.put(`/permisos/${id}`, datos);
+  },
+
+  eliminar: async (id: number): Promise<{ message: string }> => {
+    return await apiClient.delete(`/permisos/${id}`);
+  },
+};
+
+export interface DatosPersonalAdministrativo {
+  nombres: string;
+  apellido_paterno: string;
+  apellido_materno?: string | null;
+  dni: string;
+  email?: string | null;
+  telefono?: string | null;
+  cargo: string;
+  area?: string | null;
+  fecha_ingreso?: string | null;
+  estado?: PersonalAdministrativo["estado"];
+  crear_usuario?: boolean;
+  password?: string;
+}
+
+export interface ResumenPersonalAdministrativo {
+  total: number;
+  activos: number;
+  inactivos: number;
+  con_usuario: number;
+}
+
+export interface RespuestaPersonalAdministrativo {
+  data: PersonalAdministrativo[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  resumen: ResumenPersonalAdministrativo;
+}
+
+export const personalAdministrativoService = {
+  listar: async (
+    params: {
+      page?: number;
+      per_page?: number;
+      buscar?: string;
+      estado?: string;
+    } = {},
+  ): Promise<RespuestaPersonalAdministrativo> => {
+    return await apiClient.get<RespuestaPersonalAdministrativo>(
+      "/personal-administrativo",
+      { params },
+    );
+  },
+
+  crear: async (
+    datos: DatosPersonalAdministrativo,
+  ): Promise<{ message: string; personal: PersonalAdministrativo }> => {
+    return await apiClient.post("/personal-administrativo", datos);
+  },
+
+  actualizar: async (
+    id: number,
+    datos: Partial<DatosPersonalAdministrativo>,
+  ): Promise<{ message: string; personal: PersonalAdministrativo }> => {
+    return await apiClient.put(`/personal-administrativo/${id}`, datos);
+  },
+
+  cambiarEstado: async (
+    id: number,
+    estado: PersonalAdministrativo["estado"],
+  ): Promise<{ message: string; personal: PersonalAdministrativo }> => {
+    return await apiClient.post(`/personal-administrativo/${id}/estado`, {
+      estado,
+    });
+  },
+
+  eliminar: async (id: number): Promise<{ message: string }> => {
+    return await apiClient.delete(`/personal-administrativo/${id}`);
+  },
+
+  exportarExcel: async (): Promise<Blob> => {
+    return await apiClient.get<Blob>("/personal-administrativo/export/excel", {
+      responseType: "blob",
+    });
+  },
+
+  exportarPdf: async (): Promise<Blob> => {
+    return await apiClient.get<Blob>("/personal-administrativo/export/pdf", {
+      responseType: "blob",
+    });
   },
 };
 
@@ -718,6 +1245,16 @@ export const prestamoLibroService = {
 export const userManagementService = {
   getAll: async (params?: { page?: number; per_page?: number }) => {
     const response = await apiClient.get<any>("/users", { params });
+
+    // El backend ahora pagina; conservamos la metadata para la tabla.
+    if (
+      response &&
+      typeof response === "object" &&
+      "current_page" in response
+    ) {
+      return response;
+    }
+
     return response.users || response;
   },
   create: async (data: any) => {

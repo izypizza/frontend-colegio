@@ -458,7 +458,7 @@ export default function PrestamosPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN, UserRole.BIBLIOTECARIO]}
+      requiredPermissions={["prestamos.view"]}
       fallback={
         <div className="p-6">
           <Alert

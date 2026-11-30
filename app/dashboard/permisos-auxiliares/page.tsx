@@ -207,7 +207,7 @@ export default function PermisosAuxiliaresPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN]}
+      requiredPermissions={["permisos_auxiliares.view"]}
       fallback={
         <div className="p-6">
           <Alert
@@ -345,15 +345,34 @@ export default function PermisosAuxiliaresPage() {
               </div>
             </div>
 
-            <Input
-              label="Válido Hasta (opcional)"
-              type="datetime-local"
-              value={formData.activado_hasta}
-              onChange={(e) =>
-                setFormData({ ...formData, activado_hasta: e.target.value })
-              }
-              helperText="Dejar vacío para permiso sin fecha de expiración"
-            />
+            <div>
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <Input
+                    label="Válido Hasta (opcional)"
+                    type="datetime-local"
+                    value={formData.activado_hasta}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        activado_hasta: e.target.value,
+                      })
+                    }
+                    helperText="Dejar vacío para permiso sin fecha de expiración"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() =>
+                    setFormData({ ...formData, activado_hasta: "" })
+                  }
+                  disabled={!formData.activado_hasta}
+                >
+                  Limpiar
+                </Button>
+              </div>
+            </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">

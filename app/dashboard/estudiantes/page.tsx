@@ -101,7 +101,7 @@ export default function EstudiantesPage() {
       } else {
         const estudiantesArray = Array.isArray(estudiantesData)
           ? estudiantesData
-          : (estudiantesData as any)?.data || [];
+          : (estudiantesData as { data?: Estudiante[] })?.data || [];
         setEstudiantes(estudiantesArray);
       }
 
@@ -191,8 +191,6 @@ export default function EstudiantesPage() {
         apellido_paterno: formData.apellido_paterno.trim(),
         apellido_materno: formData.apellido_materno.trim(),
         fecha_nacimiento: formData.fecha_nacimiento,
-        seccion_id: parseInt(formData.seccion_id),
-        dni: formData.dni.trim(),
         telefono: formData.telefono.trim(),
         direccion: formData.direccion.trim(),
       };
@@ -204,7 +202,11 @@ export default function EstudiantesPage() {
         );
         await fetchData();
       } else {
-        const response = await estudianteService.create(data);
+        const response = await estudianteService.create({
+          ...data,
+          dni: formData.dni.trim(),
+          seccion_id: parseInt(formData.seccion_id),
+        });
         handleSuccess(response.message || "Estudiante creado correctamente");
         await fetchData({ page: 1 });
       }
@@ -313,7 +315,7 @@ export default function EstudiantesPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN, UserRole.AUXILIAR]}
+      requiredPermissions={["estudiantes.view"]}
       fallback={
         <div className="p-6">
           <Alert
@@ -464,43 +466,51 @@ export default function EstudiantesPage() {
                 placeholder="López"
               />
             </div>
-            <Input
-              label="DNI"
-              value={formData.dni}
-              onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, "");
-                if (value.length <= 8) {
-                  setFormData({ ...formData, dni: value });
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Input
+                label="DNI"
+                value={formData.dni}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, "");
+                  if (value.length <= 8) {
+                    setFormData({ ...formData, dni: value });
+                  }
+                }}
+                placeholder="12345678"
+                required
+                maxLength={8}
+                pattern="[0-9]{8}"
+                disabled={!!editingItem}
+                helperText={
+                  editingItem
+                    ? "El DNI identifica al estudiante y no se edita desde aquí."
+                    : undefined
                 }
-              }}
-              placeholder="12345678"
-              required
-              maxLength={8}
-              pattern="[0-9]{8}"
-            />
-            <Input
-              label="Fecha de Nacimiento"
-              type="date"
-              value={formData.fecha_nacimiento}
-              onChange={(e) =>
-                setFormData({ ...formData, fecha_nacimiento: e.target.value })
-              }
-              required
-              max={new Date().toISOString().split("T")[0]}
-            />
-            <Input
-              label="Teléfono (9 dígitos)"
-              value={formData.telefono}
-              onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, "");
-                if (value.length <= 9) {
-                  setFormData({ ...formData, telefono: value });
+              />
+              <Input
+                label="Fecha de Nacimiento"
+                type="date"
+                value={formData.fecha_nacimiento}
+                onChange={(e) =>
+                  setFormData({ ...formData, fecha_nacimiento: e.target.value })
                 }
-              }}
-              placeholder="987654321"
-              maxLength={9}
-              pattern="9[0-9]{8}"
-            />
+                required
+                max={new Date().toISOString().split("T")[0]}
+              />
+              <Input
+                label="Teléfono (9 dígitos)"
+                value={formData.telefono}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, "");
+                  if (value.length <= 9) {
+                    setFormData({ ...formData, telefono: value });
+                  }
+                }}
+                placeholder="987654321"
+                maxLength={9}
+                pattern="9[0-9]{8}"
+              />
+            </div>
             <Input
               label="Dirección"
               value={formData.direccion}
@@ -518,8 +528,9 @@ export default function EstudiantesPage() {
                 onChange={(e) =>
                   setFormData({ ...formData, seccion_id: e.target.value })
                 }
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
                 required
+                disabled={!!editingItem}
               >
                 <option value="">Seleccionar sección</option>
                 {secciones?.map((seccion) => (
@@ -529,6 +540,11 @@ export default function EstudiantesPage() {
                   </option>
                 ))}
               </select>
+              <p className="mt-1 text-xs text-gray-500">
+                {editingItem
+                  ? "Para cambiar de grado o sección usa Matrículas → Cambiar grado/sección y así se conserva el historial."
+                  : "Al crear el estudiante se registra su matrícula del año abierto."}
+              </p>
             </div>
 
             <div className="flex justify-end gap-3 pt-4">

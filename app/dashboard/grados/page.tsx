@@ -5,10 +5,12 @@ import { Button, Card, Input, Modal, Alert } from "@/src/components/ui";
 import Link from "next/link";
 import {
   gradoService,
+  nivelService,
   seccionService,
   estudianteService,
+  turnoService,
 } from "@/src/lib/services";
-import { Grado, Seccion, Estudiante } from "@/src/types/models";
+import { Grado, Nivel, Seccion, Estudiante, Turno } from "@/src/types/models";
 import { useAuth } from "@/src/features/auth/hooks/useAuth";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
@@ -42,6 +44,8 @@ export default function GradosYSeccionesPage() {
 
   const [grados, setGrados] = useState<Grado[]>([]);
   const [secciones, setSecciones] = useState<Seccion[]>([]);
+  const [niveles, setNiveles] = useState<Nivel[]>([]);
+  const [turnos, setTurnos] = useState<Turno[]>([]);
   const [estudiantesSeccion, setEstudiantesSeccion] = useState<Estudiante[]>(
     [],
   );
@@ -74,13 +78,18 @@ export default function GradosYSeccionesPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [gradosData, seccionesData] = await Promise.all([
-        gradoService.getAll({ all: true }),
-        seccionService.getAll({ all: true, filtros: { solo_conteo: true } }),
-      ]);
+      const [gradosData, seccionesData, nivelesData, turnosData] =
+        await Promise.all([
+          gradoService.getAll({ all: true }),
+          seccionService.getAll({ all: true, filtros: { solo_conteo: true } }),
+          nivelService.listar({ per_page: 100 }),
+          turnoService.listar({ per_page: 100 }),
+        ]);
 
       setGrados(Array.isArray(gradosData) ? gradosData : []);
       setSecciones(Array.isArray(seccionesData) ? seccionesData : []);
+      setNiveles(nivelesData.data ?? []);
+      setTurnos(turnosData.data ?? []);
     } catch (err) {
       handleError(err, "Error al cargar los datos");
     } finally {
@@ -154,11 +163,21 @@ export default function GradosYSeccionesPage() {
   const handleSubmitSeccion = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const ocupadas = editingSeccion?.estudiantes_count ?? 0;
+    const capacidad = parseInt(seccionFormData.capacidad_maxima);
+
+    if (editingSeccion && capacidad < ocupadas) {
+      setError(
+        `La sección ya tiene ${ocupadas} estudiante(s). La capacidad no puede ser menor a esa cantidad.`,
+      );
+      return;
+    }
+
     try {
       const data = {
         nombre: seccionFormData.nombre,
         grado_id: parseInt(seccionFormData.grado_id),
-        capacidad_maxima: parseInt(seccionFormData.capacidad_maxima),
+        capacidad_maxima: capacidad,
         turno: seccionFormData.turno,
       };
 
@@ -248,7 +267,7 @@ export default function GradosYSeccionesPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN, UserRole.AUXILIAR]}
+      requiredPermissions={["grados.view"]}
       fallback={
         <div className="p-6">
           <Alert
@@ -285,12 +304,19 @@ export default function GradosYSeccionesPage() {
             </Button>
           )}
           {viewMode === "grados" && (
-            <Link
-              href="/dashboard/grados/reporte"
-              className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-[#04ADBF] bg-white text-sm font-semibold text-[#04ADBF] transition-colors hover:bg-[#04ADBF]/10 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#04ADBF]"
-            >
-              Reporte de secciones
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              {permissions.canCreate && (
+                <Button variant="primary" onClick={handleCreateGrado}>
+                  + Nuevo grado
+                </Button>
+              )}
+              <Link
+                href="/dashboard/grados/reporte"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-[#04ADBF] bg-white text-sm font-semibold text-[#04ADBF] transition-colors hover:bg-[#04ADBF]/10 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#04ADBF]"
+              >
+                Reporte de secciones
+              </Link>
+            </div>
           )}
         </div>
 
@@ -673,8 +699,26 @@ export default function GradosYSeccionesPage() {
                 }
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#04ADBF]"
               >
-                <option value="primaria">Primaria</option>
-                <option value="secundaria">Secundaria</option>
+                {niveles.length === 0 ? (
+                  <>
+                    <option value="primaria">Primaria</option>
+                    <option value="secundaria">Secundaria</option>
+                  </>
+                ) : (
+                  niveles.map((nivel) => (
+                    <option
+                      key={nivel.id}
+                      value={nivel.nombre}
+                      disabled={
+                        nivel.estado === "inactivo" &&
+                        gradoFormData.nivel !== nivel.nombre
+                      }
+                    >
+                      {nivel.nombre.charAt(0).toUpperCase() +
+                        nivel.nombre.slice(1)}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </form>
@@ -730,7 +774,11 @@ export default function GradosYSeccionesPage() {
                     grado_id: e.target.value,
                   })
                 }
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#04ADBF]"
+                disabled={
+                  !editingSeccion ||
+                  (editingSeccion?.estudiantes_count ?? 0) > 0
+                }
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#04ADBF] disabled:bg-gray-100 disabled:text-gray-500"
                 required
               >
                 <option value="">Seleccione un grado</option>
@@ -740,21 +788,37 @@ export default function GradosYSeccionesPage() {
                   </option>
                 ))}
               </select>
+              <p className="mt-1 text-xs text-gray-500">
+                {!editingSeccion
+                  ? "La sección se crea dentro del grado seleccionado."
+                  : (editingSeccion?.estudiantes_count ?? 0) > 0
+                    ? `No se puede cambiar el grado porque la sección ya tiene ${editingSeccion?.estudiantes_count} estudiante(s).`
+                    : "Solo una sección vacía puede cambiar de grado."}
+              </p>
             </div>
 
-            <Input
-              label="Capacidad Máxima"
-              type="number"
-              value={seccionFormData.capacidad_maxima}
-              onChange={(e) =>
-                setSeccionFormData({
-                  ...seccionFormData,
-                  capacidad_maxima: e.target.value,
-                })
-              }
-              required
-              min="1"
-            />
+            <div>
+              <Input
+                label="Capacidad Máxima"
+                type="number"
+                value={seccionFormData.capacidad_maxima}
+                onChange={(e) =>
+                  setSeccionFormData({
+                    ...seccionFormData,
+                    capacidad_maxima: e.target.value,
+                  })
+                }
+                required
+                min={editingSeccion ? Math.max(1, editingSeccion.estudiantes_count ?? 0) : 1}
+                max={100}
+              />
+              {editingSeccion && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Ocupadas: {editingSeccion.estudiantes_count ?? 0}. No puedes
+                  fijar una capacidad menor a esa cantidad.
+                </p>
+              )}
+            </div>
 
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -770,8 +834,25 @@ export default function GradosYSeccionesPage() {
                 }
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#04ADBF]"
               >
-                <option value="Mañana">Mañana</option>
-                <option value="Tarde">Tarde</option>
+                {turnos.length === 0 ? (
+                  <>
+                    <option value="Mañana">Mañana</option>
+                    <option value="Tarde">Tarde</option>
+                  </>
+                ) : (
+                  turnos.map((turno) => (
+                    <option
+                      key={turno.id}
+                      value={turno.nombre}
+                      disabled={
+                        turno.estado === "inactivo" &&
+                        seccionFormData.turno !== turno.nombre
+                      }
+                    >
+                      {turno.nombre}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </form>

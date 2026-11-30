@@ -73,13 +73,13 @@ export const Modal: React.FC<ModalProps> = ({
       <div className="flex items-center justify-center min-h-screen px-4 py-6">
         {/* Overlay con blur y transparencia */}
         <div
-          className="fixed inset-0 backdrop-blur-md transition-opacity"
+          className="fixed inset-0 bg-gray-900/50 backdrop-blur-md transition-opacity"
           aria-hidden="true"
         />
 
         {/* Modal con animación */}
         <div
-          className={`relative bg-white rounded-lg shadow-2xl transform transition-all w-full ${sizeClasses[size]} my-8`}
+          className={`relative flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-lg bg-white shadow-2xl transition-all ${sizeClasses[size]} my-4`}
           onClick={handleModalClick}
         >
           {/* Header */}
@@ -113,7 +113,7 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
 
           {/* Body */}
-          <div className="px-6 py-4 max-h-[calc(100vh-16rem)] overflow-y-auto">
+          <div className="flex-1 overflow-y-auto px-6 py-4">
             {feedback && (
               <div
                 role="alert"

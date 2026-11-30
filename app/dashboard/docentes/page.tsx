@@ -223,7 +223,7 @@ export default function DocentesPage() {
         nombres: formData.nombres.trim(),
         apellido_paterno: formData.apellido_paterno.trim(),
         apellido_materno: formData.apellido_materno.trim(),
-        dni: formData.dni.trim(),
+        dni: editingItem ? undefined : formData.dni.trim(),
         email: formData.email.trim().toLowerCase(),
         telefono: formData.telefono.trim(),
       };
@@ -282,7 +282,7 @@ export default function DocentesPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN, UserRole.AUXILIAR]}
+      requiredPermissions={["docentes.view"]}
       fallback={
         <div className="p-6">
           <Alert
@@ -446,20 +446,41 @@ export default function DocentesPage() {
                 placeholder="López"
               />
             </div>
-            <Input
-              label="DNI"
-              value={formData.dni}
-              onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, "");
-                if (value.length <= 8) {
-                  setFormData({ ...formData, dni: value });
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label="DNI"
+                value={formData.dni}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, "");
+                  if (value.length <= 8) {
+                    setFormData({ ...formData, dni: value });
+                  }
+                }}
+                placeholder="12345678"
+                required
+                maxLength={8}
+                pattern="[0-9]{8}"
+                disabled={!!editingItem}
+                helperText={
+                  editingItem
+                    ? "El DNI identifica al docente y no se edita desde aquí."
+                    : undefined
                 }
-              }}
-              placeholder="12345678"
-              required
-              maxLength={8}
-              pattern="[0-9]{8}"
-            />
+              />
+              <Input
+                label="Teléfono (9 dígitos)"
+                value={formData.telefono}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, "");
+                  if (value.length <= 9) {
+                    setFormData({ ...formData, telefono: value });
+                  }
+                }}
+                placeholder="987654321"
+                maxLength={9}
+                pattern="9[0-9]{8}"
+              />
+            </div>
             <Input
               label="Email"
               type="email"
@@ -469,6 +490,11 @@ export default function DocentesPage() {
               }
               placeholder="docente@colegio.pe"
               required
+              helperText={
+                editingItem
+                  ? "Cambiar el correo también actualiza el acceso del docente."
+                  : undefined
+              }
             />
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">

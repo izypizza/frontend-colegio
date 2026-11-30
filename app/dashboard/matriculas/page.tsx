@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Button,
   Card,
@@ -18,10 +18,12 @@ import {
   matriculaService,
   seccionService,
 } from "@/src/lib/services";
+import { compararGrados, ordenDeGrado, retrocedeSeccion } from "@/src/lib/grados";
 import type {
   AnioEscolar,
   EstadoMatricula,
   Estudiante,
+  Grado,
   Matricula,
   Seccion,
   VacanteSeccion,
@@ -30,7 +32,7 @@ import type {
 const ETIQUETA_ESTADO: Record<EstadoMatricula, string> = {
   matriculado: "Matriculado",
   retirado: "Retirado",
-  trasladado: "Trasladado",
+  trasladado: "Traslado externo",
   culminado: "Culminado",
 };
 
@@ -52,6 +54,26 @@ const formatearFecha = (valor?: string | null) =>
   valor
     ? new Date(`${valor.split("T")[0]}T00:00:00`).toLocaleDateString("es-PE")
     : "—";
+
+const mensajeDeError = (err: unknown, porDefecto: string): string => {
+  const error = err as {
+    response?: {
+      data?: { errors?: Record<string, unknown>; message?: string };
+    };
+    message?: string;
+  };
+  const errores = error?.response?.data?.errors;
+
+  if (errores && typeof errores === "object") {
+    for (const lista of Object.values(errores)) {
+      if (Array.isArray(lista) && typeof lista[0] === "string") {
+        return lista[0];
+      }
+    }
+  }
+
+  return error?.response?.data?.message || error?.message || porDefecto;
+};
 
 interface FormularioMatricula {
   estudiante_id: string;
@@ -101,7 +123,8 @@ const personaInicial: FormularioPersona = {
 
 export default function MatriculasPage() {
   const permissions = usePermissions("matriculas");
-  const { error, success, handleError, handleSuccess } = useErrorHandler();
+  const { error, success, handleError, handleSuccess, setError, setSuccess } =
+    useErrorHandler();
 
   const [anios, setAnios] = useState<AnioEscolar[]>([]);
   const [anioSeleccionado, setAnioSeleccionado] = useState<number | null>(null);
@@ -118,6 +141,7 @@ export default function MatriculasPage() {
   const [filtroEstado, setFiltroEstado] = useState("");
   const [filtroSeccion, setFiltroSeccion] = useState("");
   const [busqueda, setBusqueda] = useState("");
+  const [busquedaAplicada, setBusquedaAplicada] = useState("");
   const [pagina, setPagina] = useState(1);
   const [porPagina, setPorPagina] = useState(25);
   const [totalRegistros, setTotalRegistros] = useState(0);
@@ -125,7 +149,7 @@ export default function MatriculasPage() {
 
   const [modalAbierto, setModalAbierto] = useState(false);
   const [modoRegistro, setModoRegistro] = useState<"nuevo" | "existente">(
-    "nuevo",
+    "existente",
   );
   const [persona, setPersona] = useState<FormularioPersona>(personaInicial);
   const [formulario, setFormulario] =
@@ -133,7 +157,11 @@ export default function MatriculasPage() {
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
 
   const [traslado, setTraslado] = useState<Matricula | null>(null);
+  const [gradoDestino, setGradoDestino] = useState("");
   const [seccionDestino, setSeccionDestino] = useState("");
+  const [tipoCambio, setTipoCambio] = useState<"regular" | "repite">(
+    "regular",
+  );
   const [motivoTraslado, setMotivoTraslado] = useState("");
 
   const cargarAnios = useCallback(async () => {
@@ -189,7 +217,7 @@ export default function MatriculasPage() {
           anio_escolar_id: anioId,
           seccion_id: filtroSeccion ? Number(filtroSeccion) : undefined,
           estado: filtroEstado || undefined,
-          buscar: busqueda.trim() || undefined,
+          buscar: busquedaAplicada || undefined,
           page: pagina,
           per_page: porPagina,
         });
@@ -203,7 +231,7 @@ export default function MatriculasPage() {
         setLoading(false);
       }
     },
-    [busqueda, filtroEstado, filtroSeccion, pagina, porPagina, handleError],
+    [busquedaAplicada, filtroEstado, filtroSeccion, pagina, porPagina, handleError],
   );
 
   const cargarVacantes = useCallback(
@@ -232,6 +260,17 @@ export default function MatriculasPage() {
     cargarVacantes(anioSeleccionado);
   }, [anioSeleccionado, cargarMatriculas, cargarVacantes]);
 
+  // Espera a que el usuario deje de escribir antes de consultar. Antes cada
+  // tecla disparaba una petición completa y el listado se sentía lento.
+  useEffect(() => {
+    const temporizador = window.setTimeout(() => {
+      setBusquedaAplicada(busqueda.trim());
+      setPagina(1);
+    }, 350);
+
+    return () => window.clearTimeout(temporizador);
+  }, [busqueda]);
+
   const refrescar = async () => {
     if (!anioSeleccionado) {
       return;
@@ -253,8 +292,9 @@ export default function MatriculasPage() {
       anio_escolar_id: String(anioSeleccionado),
     });
     setPersona(personaInicial);
-    setModoRegistro("nuevo");
+    setModoRegistro("existente");
     setErrorFormulario(null);
+    setError(null);
     setModalAbierto(true);
 
     try {
@@ -341,30 +381,102 @@ export default function MatriculasPage() {
       setModalAbierto(false);
       await refrescar();
     } catch (err) {
+      setErrorFormulario(
+        mensajeDeError(err, "No se pudo registrar la matrícula"),
+      );
       handleError(err, "No se pudo registrar la matrícula");
     } finally {
       setGuardando(false);
     }
   };
 
+  const gradosDisponibles = useMemo(() => {
+    const mapa = new Map<number, Grado>();
+
+    secciones.forEach((seccion) => {
+      if (seccion.grado) {
+        mapa.set(seccion.grado.id, seccion.grado);
+      }
+    });
+
+    return Array.from(mapa.values()).sort(compararGrados);
+  }, [secciones]);
+
+  const gradoActual = traslado?.seccion?.grado;
+  const gradoDestinoObj = gradosDisponibles.find(
+    (grado) => String(grado.id) === gradoDestino,
+  );
+  const ordenActual = ordenDeGrado(gradoActual);
+  const ordenDestino = ordenDeGrado(gradoDestinoObj);
+  const esRetrocesoGrado =
+    Boolean(gradoDestino) && ordenDestino < ordenActual;
+  const esAvance = Boolean(gradoDestino) && ordenDestino > ordenActual;
+
+  const seccionesDestino = useMemo(() => {
+    if (!gradoDestino) return [];
+
+    return secciones
+      .filter(
+        (seccion) =>
+          String(seccion.grado_id) === gradoDestino &&
+          seccion.id !== traslado?.seccion_id,
+      )
+      .sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }, [secciones, gradoDestino, traslado]);
+
+  const seccionDestinoObj = seccionesDestino.find(
+    (seccion) => String(seccion.id) === seccionDestino,
+  );
+  const esRetrocesoSeccion =
+    !esRetrocesoGrado &&
+    Boolean(seccionDestinoObj) &&
+    retrocedeSeccion(
+      traslado?.seccion
+        ? {
+            nombre: traslado.seccion.nombre,
+            grado_id: traslado.seccion.grado_id,
+          }
+        : null,
+      seccionDestinoObj
+        ? {
+            nombre: seccionDestinoObj.nombre,
+            grado_id: seccionDestinoObj.grado_id,
+          }
+        : null,
+    );
+  const esRetroceso = esRetrocesoGrado || esRetrocesoSeccion;
+
   const abrirTraslado = (matricula: Matricula) => {
     setTraslado(matricula);
+    setGradoDestino(String(matricula.seccion?.grado?.id ?? ""));
     setSeccionDestino("");
+    setTipoCambio(matricula.tipo === "repite" ? "repite" : "regular");
     setMotivoTraslado("");
     setErrorFormulario(null);
+    setError(null);
+    setSuccess(null);
   };
 
   const confirmarTraslado = async () => {
-    if (!traslado || !seccionDestino) {
-      setErrorFormulario("Selecciona la sección de destino.");
+    if (!traslado || !gradoDestino || !seccionDestino) {
+      setErrorFormulario("Selecciona el grado y la sección de destino.");
+      return;
+    }
+
+    if (esRetroceso && tipoCambio !== "repite") {
+      setErrorFormulario(
+        "Para retroceder de grado, marca el tipo de matrícula como «Repite».",
+      );
       return;
     }
 
     setGuardando(true);
+    setErrorFormulario(null);
 
     try {
       const respuesta = await matriculaService.actualizar(traslado.id, {
         seccion_id: Number(seccionDestino),
+        tipo: tipoCambio,
         observacion: motivoTraslado.trim() || undefined,
       });
 
@@ -372,7 +484,12 @@ export default function MatriculasPage() {
       setTraslado(null);
       await refrescar();
     } catch (err) {
-      handleError(err, "No se pudo trasladar al estudiante");
+      const mensaje = mensajeDeError(
+        err,
+        "No se pudo cambiar el grado y la sección",
+      );
+      setErrorFormulario(mensaje);
+      handleError(err, "No se pudo cambiar el grado y la sección");
     } finally {
       setGuardando(false);
     }
@@ -528,7 +645,7 @@ export default function MatriculasPage() {
   ];
 
   return (
-    <PermissionGuard requiredRoles={[UserRole.ADMIN, UserRole.AUXILIAR]}>
+    <PermissionGuard requiredPermissions={["matriculas.view"]}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -651,10 +768,7 @@ export default function MatriculasPage() {
                 label="Buscar"
                 placeholder="Nombre, apellidos o DNI"
                 value={busqueda}
-                onChange={(evento) => {
-                  setBusqueda(evento.target.value);
-                  setPagina(1);
-                }}
+                onChange={(evento) => setBusqueda(evento.target.value)}
               />
             </div>
             <div>
@@ -692,7 +806,7 @@ export default function MatriculasPage() {
                 <option value="">Todos</option>
                 <option value="matriculado">Matriculado</option>
                 <option value="retirado">Retirado</option>
-                <option value="trasladado">Trasladado</option>
+                <option value="trasladado">Traslado externo</option>
                 <option value="culminado">Culminado</option>
               </select>
             </div>
@@ -713,7 +827,7 @@ export default function MatriculasPage() {
                             size="sm"
                             onClick={() => abrirTraslado(matricula)}
                           >
-                            Trasladar
+                            Cambiar grado/sección
                           </Button>
                           <Button
                             variant="danger"
@@ -780,19 +894,13 @@ export default function MatriculasPage() {
                 {errorFormulario}
               </div>
             )}
+            {error && !errorFormulario && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                {error}
+              </div>
+            )}
 
             <div className="flex gap-2 border-b border-gray-200">
-              <button
-                type="button"
-                onClick={() => setModoRegistro("nuevo")}
-                className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                  modoRegistro === "nuevo"
-                    ? "border-[#04ADBF] text-[#04ADBF]"
-                    : "border-transparent text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                Alumno nuevo
-              </button>
               <button
                 type="button"
                 onClick={() => setModoRegistro("existente")}
@@ -804,10 +912,26 @@ export default function MatriculasPage() {
               >
                 Alumno ya registrado
               </button>
+              <button
+                type="button"
+                onClick={() => setModoRegistro("nuevo")}
+                className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                  modoRegistro === "nuevo"
+                    ? "border-[#04ADBF] text-[#04ADBF]"
+                    : "border-transparent text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                Registrar persona nueva
+              </button>
             </div>
 
             {modoRegistro === "nuevo" ? (
               <>
+                <div className="rounded-lg border border-[#04ADBF]/30 bg-[#04ADBF]/5 p-3 text-xs text-gray-600">
+                  Si el DNI ya existe en el sistema no se crea un alumno
+                  duplicado: se reutiliza esa persona y solo se registra su
+                  matrícula del año.
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Input
                     label="DNI del estudiante"
@@ -980,9 +1104,25 @@ export default function MatriculasPage() {
                     </option>
                   ))}
                 </select>
-                {estudiantesDisponibles.length === 0 && (
+                {estudiantesDisponibles.length === 0 ? (
+                  <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    <p>
+                      No hay estudiantes sin matrícula en este año. Si la
+                      persona es nueva, regístrala desde la pestaña
+                      «Registrar persona nueva».
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-2 font-semibold text-[#04ADBF] underline"
+                      onClick={() => setModoRegistro("nuevo")}
+                    >
+                      Registrar persona nueva
+                    </button>
+                  </div>
+                ) : (
                   <p className="mt-2 text-xs text-gray-500">
-                    Todos los estudiantes ya tienen matrícula en este año.
+                    Solo se listan estudiantes habilitados que aún no tienen
+                    matrícula en el año seleccionado.
                   </p>
                 )}
               </div>
@@ -1004,11 +1144,21 @@ export default function MatriculasPage() {
                 required
               >
                 <option value="">Seleccionar sección</option>
-                {secciones.map((seccion) => (
-                  <option key={seccion.id} value={seccion.id}>
-                    {etiquetaSeccion(seccion)}
-                  </option>
-                ))}
+                {secciones.map((seccion) => {
+                  const vacante = vacantesPorSeccion(seccion.id);
+                  const sinVacantes = vacante && vacante.disponibles <= 0;
+
+                  return (
+                    <option
+                      key={seccion.id}
+                      value={seccion.id}
+                      disabled={sinVacantes}
+                    >
+                      {etiquetaSeccion(seccion)}
+                      {sinVacantes ? " · SIN VACANTES" : ""}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -1060,7 +1210,8 @@ export default function MatriculasPage() {
         <Modal
           isOpen={traslado !== null}
           onClose={() => setTraslado(null)}
-          title="Trasladar de sección"
+          title="Cambiar grado y sección"
+          size="lg"
         >
           <div className="space-y-4">
             {errorFormulario && (
@@ -1068,22 +1219,59 @@ export default function MatriculasPage() {
                 {errorFormulario}
               </div>
             )}
+            {error && !errorFormulario && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                {error}
+              </div>
+            )}
 
-            <p className="text-sm text-gray-600">
-              Estudiante:{" "}
-              <span className="font-medium text-gray-900">
-                {traslado?.estudiante
-                  ? `${traslado.estudiante.apellido_paterno} ${traslado.estudiante.apellido_materno}, ${traslado.estudiante.nombres}`
-                  : "—"}
-              </span>
-            </p>
-            <p className="text-sm text-gray-600">
-              Sección actual:{" "}
-              <span className="font-medium text-gray-900">
-                {traslado?.seccion?.grado?.nombre ?? ""}{" "}
-                {traslado?.seccion ? `"${traslado.seccion.nombre}"` : "—"}
-              </span>
-            </p>
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
+              <p className="text-gray-600">
+                Estudiante:{" "}
+                <span className="font-medium text-gray-900">
+                  {traslado?.estudiante
+                    ? `${traslado.estudiante.apellido_paterno} ${traslado.estudiante.apellido_materno}, ${traslado.estudiante.nombres}`
+                    : "—"}
+                </span>
+              </p>
+              <p className="mt-1 text-gray-600">
+                Actualmente:{" "}
+                <span className="font-medium text-gray-900">
+                  {gradoActual?.nombre ?? "—"}{" "}
+                  {traslado?.seccion ? `· Sección "${traslado.seccion.nombre}"` : ""}
+                </span>
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                El grado indica la trayectoria (1° a 6° primaria, 1° a 5°
+                secundaria) y la sección reparte a los estudiantes de ese grado.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Nuevo grado
+              </label>
+              <select
+                value={gradoDestino}
+                onChange={(evento) => {
+                  setGradoDestino(evento.target.value);
+                  setSeccionDestino("");
+                }}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#04ADBF]"
+              >
+                <option value="">Seleccionar grado</option>
+                {gradosDisponibles.map((grado) => {
+                  const retrocede = ordenDeGrado(grado) < ordenActual;
+
+                  return (
+                    <option key={grado.id} value={grado.id}>
+                      {grado.nombre}
+                      {retrocede ? " · retroceso (requiere Repite)" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
 
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -1092,24 +1280,98 @@ export default function MatriculasPage() {
               <select
                 value={seccionDestino}
                 onChange={(evento) => setSeccionDestino(evento.target.value)}
+                disabled={!gradoDestino}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#04ADBF] disabled:bg-gray-100 disabled:text-gray-500"
+              >
+                <option value="">
+                  {gradoDestino
+                    ? "Seleccionar sección"
+                    : "Elige primero el grado"}
+                </option>
+                {seccionesDestino.map((seccion) => {
+                  const vacante = vacantesPorSeccion(seccion.id);
+                  const sinVacantes = vacante && vacante.disponibles <= 0;
+
+                  return (
+                    <option
+                      key={seccion.id}
+                      value={seccion.id}
+                      disabled={sinVacantes}
+                    >
+                      Sección {seccion.nombre}
+                      {vacante
+                        ? ` · ${vacante.ocupadas}/${vacante.capacidad}`
+                        : ""}
+                      {sinVacantes ? " · SIN VACANTES" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+              {gradoDestino && seccionesDestino.length === 0 ? (
+                <p className="mt-1 text-xs text-amber-700">
+                  Este grado no tiene otra sección disponible.
+                </p>
+              ) : (
+                <p className="mt-1 text-xs text-gray-500">
+                  Solo se muestran secciones del grado elegido con cupo.
+                </p>
+              )}
+            </div>
+
+            {esRetroceso && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                {esRetrocesoGrado ? (
+                  <>
+                    Estás retrocediendo de <strong>{gradoActual?.nombre}</strong>{" "}
+                    a <strong>{gradoDestinoObj?.nombre}</strong>. Solo se permite
+                    si el estudiante repite el grado.
+                  </>
+                ) : (
+                  <>
+                    Estás retrocediendo de la sección{" "}
+                    <strong>{traslado?.seccion?.nombre}</strong> a la sección{" "}
+                    <strong>{seccionDestinoObj?.nombre}</strong> dentro de{" "}
+                    <strong>{gradoDestinoObj?.nombre}</strong>. Solo se permite
+                    marcando el tipo «Repite».
+                  </>
+                )}
+              </div>
+            )}
+            {esAvance && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                Avance de <strong>{gradoActual?.nombre}</strong> a{" "}
+                <strong>{gradoDestinoObj?.nombre}</strong>.
+              </div>
+            )}
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Tipo de matrícula
+              </label>
+              <select
+                value={tipoCambio}
+                onChange={(evento) =>
+                  setTipoCambio(evento.target.value as "regular" | "repite")
+                }
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#04ADBF]"
               >
-                <option value="">Seleccionar sección</option>
-                {secciones
-                  .filter((seccion) => seccion.id !== traslado?.seccion_id)
-                  .map((seccion) => (
-                    <option key={seccion.id} value={seccion.id}>
-                      {etiquetaSeccion(seccion)}
-                    </option>
-                  ))}
+                <option value="regular">Regular</option>
+                <option value="repite">
+                  Repite (permite retroceder de grado o sección)
+                </option>
               </select>
+              {esRetroceso && tipoCambio !== "repite" && (
+                <p className="mt-1 text-xs font-semibold text-red-600">
+                  Marca «Repite» para confirmar el retroceso.
+                </p>
+              )}
             </div>
 
             <Input
               label="Motivo (opcional)"
               value={motivoTraslado}
               onChange={(evento) => setMotivoTraslado(evento.target.value)}
-              placeholder="Reorganización de aulas, solicitud del apoderado..."
+              placeholder="Reorganización de aulas, repetición del grado, solicitud del apoderado..."
             />
 
             <div className="flex justify-end gap-2 pt-2">
@@ -1123,10 +1385,12 @@ export default function MatriculasPage() {
               <Button
                 type="button"
                 variant="primary"
-                disabled={guardando}
+                disabled={
+                  guardando || (esRetroceso && tipoCambio !== "repite")
+                }
                 onClick={confirmarTraslado}
               >
-                {guardando ? "Trasladando..." : "Confirmar traslado"}
+                {guardando ? "Cambiando..." : "Confirmar cambio"}
               </Button>
             </div>
           </div>

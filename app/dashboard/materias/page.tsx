@@ -51,12 +51,35 @@ export default function MateriasPage() {
   };
 
   const handleEditClick = (item: Materia) => {
+    if (materiaEnUso(item)) {
+      setError(
+        "Esta materia ya tiene asignaciones, horarios, notas o asistencias. Solo puedes activarla o desactivarla.",
+      );
+      return;
+    }
+
     openEdit(item);
     setFormData({ nombre: item.nombre });
   };
 
+  const usosDeMateria = (materia: Materia) =>
+    (materia.asignaciones_count ?? 0) +
+    (materia.horarios_count ?? 0) +
+    (materia.calificaciones_count ?? 0) +
+    (materia.asistencias_count ?? 0);
+
+  const materiaEnUso = (materia?: Materia | null) =>
+    Boolean(materia) && usosDeMateria(materia as Materia) > 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (editingItem && materiaEnUso(editingItem)) {
+      setError(
+        "Esta materia ya tiene asignaciones, horarios, notas o asistencias. Solo puedes activarla o desactivarla.",
+      );
+      return;
+    }
 
     try {
       if (editingItem) {
@@ -92,6 +115,22 @@ export default function MateriasPage() {
         </span>
       ),
     },
+    {
+      key: "usos",
+      label: "Uso",
+      render: (_valor: unknown, materia: Materia) => {
+        const usos = usosDeMateria(materia);
+
+        return usos === 0 ? (
+          <span className="text-xs text-gray-500">Sin uso</span>
+        ) : (
+          <span className="text-xs font-medium text-gray-700">
+            {materia.asignaciones_count ?? 0} asignación(es) ·{" "}
+            {materia.calificaciones_count ?? 0} nota(s)
+          </span>
+        );
+      },
+    },
   ];
 
   const alternarEstado = async (materia: Materia) => {
@@ -107,7 +146,7 @@ export default function MateriasPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN, UserRole.AUXILIAR, UserRole.DOCENTE]}
+      requiredPermissions={["materias.view"]}
       fallback={
         <div className="p-6">
           <Alert
@@ -201,6 +240,13 @@ export default function MateriasPage() {
               }
               required
               placeholder="Ej: Matemática, Comunicación..."
+              disabled={Boolean(editingItem && materiaEnUso(editingItem))}
+              helperText={
+                editingItem && materiaEnUso(editingItem)
+                  ? "La materia está en uso; solo puedes activarla o desactivarla desde la tabla."
+                  : undefined
+              }
+              className="max-w-md"
             />
 
             <div className="flex justify-end gap-3 pt-4">

@@ -209,7 +209,7 @@ export default function AuxiliaresPage() {
 
   return (
     <PermissionGuard
-      requiredRoles={[UserRole.ADMIN]}
+      requiredPermissions={["permisos_auxiliares.view"]}
       fallback={
         <div className="p-6">
           <Alert
