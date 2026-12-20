@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { Card, Button } from "@/src/components/ui";
 import { apiClient } from "@/src/lib/api-client";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 import { useAutoRefresh } from "@/src/hooks/useAutoRefresh";
 
 interface EstadisticasBiblioteca {
@@ -39,11 +38,15 @@ export default function EstadisticasBibliotecaPage() {
   const loadStats = async () => {
     try {
       setLoading(true);
-      const response: any = await apiClient.get("/biblioteca/reportes");
+      const response = await apiClient.get<EstadisticasBiblioteca>(
+        "/biblioteca/reportes",
+      );
       setStats(response);
       setError(null);
-    } catch (err: any) {
-      setError(err.message || "Error al cargar estadísticas");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Error al cargar estadísticas",
+      );
     } finally {
       setLoading(false);
     }

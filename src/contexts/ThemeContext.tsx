@@ -1,6 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 export type FontSize = "small" | "normal" | "large";
 export type ThemeMode = "light" | "dark";
@@ -19,23 +25,25 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [fontSize, setFontSizeState] = useState<FontSize>("normal");
-  const [screenReader, setScreenReaderState] = useState(false);
-  const [theme, setThemeState] = useState<ThemeMode>("light");
-  const [mounted, setMounted] = useState(false);
-
-  // Cargar preferencias del localStorage al montar
-  useEffect(() => {
-    const savedFontSize = localStorage.getItem("font-size") as FontSize;
-    const savedScreenReader = localStorage.getItem("screen-reader") === "true";
-    const savedTheme = (localStorage.getItem("theme") as ThemeMode) || "light";
-
-    if (savedFontSize) setFontSizeState(savedFontSize);
-    if (savedScreenReader) setScreenReaderState(savedScreenReader);
-    if (savedTheme) setThemeState(savedTheme);
-
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const [fontSize, setFontSizeState] = useState<FontSize>(() => {
+    if (typeof window === "undefined") return "normal";
+    const saved = localStorage.getItem("font-size");
+    return saved === "small" || saved === "large" ? saved : "normal";
+  });
+  const [screenReader, setScreenReaderState] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("screen-reader") === "true";
+  });
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
+    if (typeof window === "undefined") return "light";
+    const saved = localStorage.getItem("theme");
+    return saved === "dark" ? "dark" : "light";
+  });
 
   // Aplicar tema al documento
   useEffect(() => {

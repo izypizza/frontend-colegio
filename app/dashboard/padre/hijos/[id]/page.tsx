@@ -35,8 +35,80 @@ const DESCRIPCION_NIVEL: Record<string, string> = {
   C: "En inicio",
 };
 
-const listaDe = <T,>(respuesta: any): T[] =>
-  Array.isArray(respuesta) ? respuesta : respuesta?.data || [];
+interface PeriodoHijo {
+  id: number;
+  nombre: string;
+  anio?: number;
+  estado?: string;
+  fecha_inicio?: string | null;
+  fecha_fin?: string | null;
+}
+
+interface HijoDetalle {
+  id: number;
+  nombre_completo: string;
+  seccion: string | null;
+  grado?: string | null;
+  nivel?: string | null;
+  ciclo?: string | null;
+}
+
+interface BloqueHorarioHijo {
+  id: number;
+  dia: string;
+  hora_inicio: string;
+  hora_fin: string;
+  materia: string | null;
+  docente: string | null;
+}
+
+interface CompetenciaHijo {
+  competencia_id: number;
+  codigo: string;
+  nombre: string;
+  nivel: string | null;
+  conclusion_descriptiva: string | null;
+}
+
+interface AreaHijo {
+  materia_id: number;
+  materia: string | null;
+  competencias: CompetenciaHijo[];
+}
+
+interface ConsolidadoHijo {
+  areas: AreaHijo[];
+}
+
+interface RegistroAsistenciaHijo {
+  id: number;
+  fecha: string;
+  estado: string;
+  materia?: { nombre: string } | null;
+}
+
+interface AsistenciasHijo {
+  asistencias: RegistroAsistenciaHijo[];
+  estadisticas: {
+    total: number;
+    presentes: number;
+    ausentes: number;
+    porcentaje_asistencia: number;
+  };
+}
+
+const listaDe = <T,>(respuesta: unknown): T[] => {
+  if (Array.isArray(respuesta)) return respuesta as T[];
+  if (
+    respuesta &&
+    typeof respuesta === "object" &&
+    "data" in respuesta &&
+    Array.isArray(respuesta.data)
+  ) {
+    return respuesta.data as T[];
+  }
+  return [];
+};
 
 const MESES = [
   "enero",
@@ -92,12 +164,12 @@ export default function DetalleHijoPage() {
   const { error, handleError } = useErrorHandler();
 
   const [pestanaActiva, setPestanaActiva] = useState<Pestana>("calificaciones");
-  const [hijo, setHijo] = useState<any>(null);
-  const [bloques, setBloques] = useState<any[]>([]);
-  const [periodos, setPeriodos] = useState<any[]>([]);
+  const [hijo, setHijo] = useState<HijoDetalle | null>(null);
+  const [bloques, setBloques] = useState<BloqueHorarioHijo[]>([]);
+  const [periodos, setPeriodos] = useState<PeriodoHijo[]>([]);
   const [periodoId, setPeriodoId] = useState("");
-  const [consolidado, setConsolidado] = useState<any>(null);
-  const [asistencias, setAsistencias] = useState<any>(null);
+  const [consolidado, setConsolidado] = useState<ConsolidadoHijo | null>(null);
+  const [asistencias, setAsistencias] = useState<AsistenciasHijo | null>(null);
   const [cargando, setCargando] = useState(true);
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
 
@@ -115,7 +187,7 @@ export default function DetalleHijoPage() {
         setHijo(respuestaHorario?.hijo ?? null);
         setBloques(respuestaHorario?.bloques ?? []);
 
-        const listaPeriodos = listaDe<any>(respuestaPeriodos);
+        const listaPeriodos = listaDe<PeriodoHijo>(respuestaPeriodos);
         setPeriodos(listaPeriodos);
 
         const periodoActivo =
@@ -133,7 +205,7 @@ export default function DetalleHijoPage() {
     };
 
     cargar();
-  }, [hijoId]);
+  }, [hijoId, handleError]);
 
   useEffect(() => {
     if (!hijoId || !periodoId || pestanaActiva !== "calificaciones") return;
@@ -154,7 +226,7 @@ export default function DetalleHijoPage() {
     };
 
     cargarConsolidado();
-  }, [hijoId, periodoId, pestanaActiva]);
+  }, [hijoId, periodoId, pestanaActiva, handleError]);
 
   useEffect(() => {
     if (!hijoId || pestanaActiva !== "asistencias" || asistencias) return;
@@ -172,12 +244,12 @@ export default function DetalleHijoPage() {
     };
 
     cargarAsistencias();
-  }, [hijoId, pestanaActiva]);
+  }, [hijoId, pestanaActiva, asistencias, handleError]);
 
   const totalCompetencias = useMemo(() => {
     if (!consolidado?.areas) return 0;
     return consolidado.areas.reduce(
-      (total: number, area: any) => total + area.competencias.length,
+      (total, area) => total + area.competencias.length,
       0,
     );
   }, [consolidado]);
@@ -286,14 +358,14 @@ export default function DetalleHijoPage() {
               />
             )}
 
-            {!cargandoDetalle && totalCompetencias > 0 && (
+            {!cargandoDetalle && consolidado && totalCompetencias > 0 && (
               <div className="space-y-6">
                 <p className="text-sm text-gray-600">
                   Cada competencia conserva su propio nivel. No se promedian
                   para obtener una nota del área.
                 </p>
 
-                {consolidado.areas.map((area: any) => (
+                {consolidado.areas.map((area) => (
                   <div
                     key={area.materia_id}
                     className="border border-gray-200 rounded-lg overflow-hidden"
@@ -302,7 +374,7 @@ export default function DetalleHijoPage() {
                       {area.materia}
                     </div>
                     <ul className="divide-y divide-gray-100">
-                      {area.competencias.map((competencia: any) => (
+                      {area.competencias.map((competencia) => (
                         <li
                           key={competencia.competencia_id}
                           className="px-4 py-3"
@@ -390,7 +462,7 @@ export default function DetalleHijoPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(asistencias.asistencias || []).map((registro: any) => (
+                      {asistencias.asistencias.map((registro) => (
                         <tr
                           key={registro.id}
                           className="border-t border-gray-100"

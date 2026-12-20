@@ -1,8 +1,9 @@
 "use client";
 
-import { Alert, Button, Card, Input } from "@/src/components/ui";
+import { Card } from "@/src/components/ui";
 import { ROUTES } from "@/src/config/constants";
 import { validateLoginForm } from "@/src/lib/utils";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
@@ -71,9 +72,11 @@ export const LoginForm: React.FC = () => {
       <Card className="w-full max-w-md shadow-2xl" shadow="xl">
         {/* Logo */}
         <div className="flex justify-center mb-6">
-          <img
+          <Image
             src="/logo-colegio.png"
             alt="Logo Túpac Amaru"
+            width={2400}
+            height={2400}
             className="h-24 w-auto drop-shadow-md"
           />
         </div>

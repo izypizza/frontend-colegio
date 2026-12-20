@@ -13,14 +13,13 @@ import {
 import { padreService, userManagementService } from "@/src/lib/services";
 import { Padre, Estudiante } from "@/src/types/models";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { usePagination } from "@/src/hooks/usePagination";
 import { useFilteredData } from "@/src/hooks/useFilteredData";
 import { useRestablecerPassword } from "@/src/hooks/useRestablecerPassword";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 import { usePermissions } from "@/src/hooks/usePermissions";
 
 const ETIQUETA_PARENTESCO: Record<string, string> = {
@@ -76,6 +75,7 @@ export default function PadresPage() {
   const { isOpen, editingItem, openCreate, openEdit, close } =
     useModalState<Padre>();
   const pagination = usePagination();
+  const { currentPage, perPage, updatePagination } = pagination;
   const {
     filteredData: padresFiltrados,
     searchTerm,
@@ -94,16 +94,12 @@ export default function PadresPage() {
     );
   });
 
-  useEffect(() => {
-    fetchData();
-  }, [pagination.currentPage, pagination.perPage]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const data = await padreService.getAll({
-        page: pagination.currentPage,
-        per_page: pagination.perPage,
+        page: currentPage,
+        per_page: perPage,
       });
 
       if (
@@ -113,7 +109,7 @@ export default function PadresPage() {
         "current_page" in data
       ) {
         setPadres(data.data);
-        pagination.updatePagination({
+        updatePagination({
           currentPage: data.current_page,
           totalPages: data.last_page || 1,
           totalItems: data.total || 0,
@@ -127,7 +123,16 @@ export default function PadresPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [
+    currentPage,
+    perPage,
+    updatePagination,
+    handleError,
+  ]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   const handleCreate = () => {
     setFormData({

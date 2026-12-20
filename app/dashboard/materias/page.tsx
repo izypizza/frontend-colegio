@@ -3,12 +3,11 @@
 import { Alert, Button, Card, Input, Modal, Table } from "@/src/components/ui";
 import { materiaEstadoService, materiaService } from "@/src/lib/services";
 import { Materia } from "@/src/types/models";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { useFilteredData } from "@/src/hooks/useFilteredData";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 import { usePermissions } from "@/src/hooks/usePermissions";
 
 export default function MateriasPage() {
@@ -28,11 +27,7 @@ export default function MateriasPage() {
     setSearchTerm,
   } = useFilteredData(materias, ["nombre"]);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const data = await materiaService.getAll();
@@ -43,7 +38,11 @@ export default function MateriasPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleError]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   const handleCreateClick = () => {
     openCreate();

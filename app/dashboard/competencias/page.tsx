@@ -9,7 +9,7 @@ import { useModalState } from "@/src/hooks/useModalState";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { competenciaService, materiaService } from "@/src/lib/services";
 import { Materia } from "@/src/types/models";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const CICLOS = [
   { valor: "III", etiqueta: "III · 1.° y 2.° Primaria" },
@@ -58,7 +58,7 @@ export default function CompetenciasPage() {
   const [busqueda, setBusqueda] = useState("");
   const [formulario, setFormulario] = useState({ ...formularioVacio });
 
-  const cargarDatos = async () => {
+  const cargarDatos = useCallback(async () => {
     try {
       setCargando(true);
       const [respuestaCompetencias, respuestaMaterias] = await Promise.all([
@@ -85,12 +85,12 @@ export default function CompetenciasPage() {
     } finally {
       setCargando(false);
     }
-  };
+  }, [filtroMateria, filtroCiclo, busqueda, handleError]);
 
   useEffect(() => {
     const temporizador = setTimeout(cargarDatos, busqueda ? 400 : 0);
     return () => clearTimeout(temporizador);
-  }, [filtroMateria, filtroCiclo, busqueda]);
+  }, [cargarDatos, busqueda]);
 
   const abrirNueva = () => {
     setEditando(null);

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/src/components/ui";
 import { dashboardService, docentePortalService } from "@/src/lib/services";
+import type { AsignacionPortalDocente } from "@/src/types/models";
 import {
   BarChart,
   Bar,
@@ -29,7 +30,7 @@ interface DashboardData {
     promedio_general: number | null;
     porcentaje_asistencia: number | null;
   };
-  asignaciones: any[];
+  asignaciones: AsignacionPortalDocente[];
   estadisticas_por_materia: EstadisticaMateria[];
 }
 
@@ -359,7 +360,9 @@ export default function DocenteDashboardPage() {
         <h2 className="text-xl font-bold text-gray-900 mb-4">Mis Clases</h2>
         {data?.asignaciones && data.asignaciones.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {data.asignaciones.slice(0, 6).map((asignacion: any) => (
+            {data.asignaciones
+              .slice(0, 6)
+              .map((asignacion: AsignacionPortalDocente) => (
               <div
                 key={asignacion.id}
                 className="p-4 border border-gray-200 rounded-lg hover:shadow-md transition-shadow"

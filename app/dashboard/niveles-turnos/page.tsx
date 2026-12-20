@@ -20,7 +20,6 @@ import {
   type ResumenCatalogo,
 } from "@/src/lib/services";
 import { descargarBlob } from "@/src/lib/utils";
-import { UserRole } from "@/src/types";
 import { useCallback, useEffect, useState } from "react";
 
 type TipoCatalogo = "nivel" | "turno";

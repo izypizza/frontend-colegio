@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import React from "react";
 import { useAuth } from "@/src/features/auth/hooks/useAuth";
@@ -23,7 +24,8 @@ interface MenuItem {
     | "permisos"
     | "calificaciones"
     | "asistencias"
-    | "horarios";
+    | "horarios"
+    | "personal_administrativo";
 }
 
 const menuItems: MenuItem[] = [
@@ -1182,9 +1184,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             <div className="flex items-center gap-3 flex-1 min-w-0">
               {/* Logo del Colegio */}
               <div className="flex-shrink-0">
-                <img
+                <Image
                   src="/logo-colegio.png"
                   alt="Logo I.E. Túpac Amaru"
+                  width={2400}
+                  height={2400}
                   className="h-12 w-12 sm:h-14 sm:w-14 object-contain"
                 />
               </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/src/components/ui/Card";
 import { Button } from "@/src/components/ui/Button";
 import { notificacionService } from "@/src/lib/services";
@@ -11,22 +11,22 @@ export default function NotificacionesPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"todas" | "no_leidas">("todas");
 
-  useEffect(() => {
-    fetchNotificaciones();
-  }, [filter]);
-
-  const fetchNotificaciones = async () => {
+  const fetchNotificaciones = useCallback(async () => {
     try {
       setLoading(true);
       const params = filter === "no_leidas" ? { no_leidas: true } : {};
-      const response: any = await notificacionService.getAll(params);
+      const response = await notificacionService.getAll(params);
       setNotificaciones(response.data);
     } catch (error) {
       console.error("Error al cargar notificaciones:", error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter]);
+
+  useEffect(() => {
+    void fetchNotificaciones();
+  }, [fetchNotificaciones]);
 
   const marcarLeida = async (id: number) => {
     try {

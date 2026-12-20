@@ -3,43 +3,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Card, SelectBuscable } from "@/src/components/ui";
 import { docentePortalService } from "@/src/lib/services";
-
-interface Asignacion {
-  id: number;
-  materia_id: number;
-  seccion_id: number;
-  periodo_academico_id: number;
-  materia: {
-    id: number;
-    nombre: string;
-    codigo: string;
-  };
-  seccion: {
-    id: number;
-    nombre: string;
-    grado: {
-      nombre: string;
-      nivel: string;
-    };
-  };
-  periodo_academico: {
-    id: number;
-    nombre: string;
-    estado?: string;
-  };
-}
+import { AsignacionPortalDocente } from "@/src/types/models";
 
 interface CursoAgrupado {
   clave: string;
-  materia: Asignacion["materia"];
-  seccion: Asignacion["seccion"];
+  materia: AsignacionPortalDocente["materia"];
+  seccion: AsignacionPortalDocente["seccion"];
   periodos: { id: number; nombre: string; estado?: string }[];
 }
 
 export default function MisClasesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [asignaciones, setAsignaciones] = useState<Asignacion[]>([]);
+  const [asignaciones, setAsignaciones] = useState<AsignacionPortalDocente[]>(
+    [],
+  );
   const [periodoId, setPeriodoId] = useState("");
 
   useEffect(() => {
@@ -197,10 +175,6 @@ export default function MisClasesPage() {
                 <h3 className="text-lg font-bold text-gray-900">
                   {curso.materia.nombre}
                 </h3>
-                <p className="mt-1 text-sm text-gray-600">
-                  Código:{" "}
-                  <span className="font-semibold">{curso.materia.codigo}</span>
-                </p>
                 <p className="text-sm text-gray-600">
                   {curso.seccion.grado.nombre} - {curso.seccion.nombre}
                 </p>

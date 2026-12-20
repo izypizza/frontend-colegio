@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { eleccionService, votoService } from "@/src/lib/services";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
@@ -118,21 +118,21 @@ export default function EleccionesPage() {
     return "bg-gray-100 text-gray-700";
   };
 
-  useEffect(() => {
-    loadElecciones();
-  }, []);
-
-  const loadElecciones = async () => {
+  const loadElecciones = useCallback(async () => {
     try {
       setLoading(true);
       const data = await eleccionService.getAll();
       setElecciones(Array.isArray(data) ? data : []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "No se pudo cargar la lista de elecciones");
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleError]);
+
+  useEffect(() => {
+    void loadElecciones();
+  }, [loadElecciones]);
 
   const volverAlListado = () => {
     setVista("lista");
@@ -165,7 +165,7 @@ export default function EleccionesPage() {
       }
 
       setVista("detalle");
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(
         err,
         "No se pudo abrir la elección. Vuelve a intentarlo en un momento.",
@@ -194,7 +194,7 @@ export default function EleccionesPage() {
       setSuccess("Tu voto fue registrado correctamente.");
       setYaVote(true);
       setTimeout(() => setSuccess(null), 5000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "No se pudo registrar tu voto");
     }
   };
@@ -205,15 +205,13 @@ export default function EleccionesPage() {
       setError(null);
 
       const datos = await eleccionService.getResultados(eleccion.id);
-      const filas: FilaResultado[] = (datos?.resultados || []).map(
-        (item: any) => ({
-          id: item.candidato?.id ?? 0,
-          nombre: item.candidato?.nombre ?? "Candidato",
-          partido: item.candidato?.partido?.nombre ?? null,
-          votos: item.votos ?? 0,
-          porcentaje: item.porcentaje ?? 0,
-        }),
-      );
+      const filas: FilaResultado[] = (datos?.resultados || []).map((item) => ({
+        id: item.candidato?.id ?? 0,
+        nombre: item.candidato?.nombre ?? "Candidato",
+        partido: item.candidato?.partido?.nombre ?? null,
+        votos: item.votos ?? 0,
+        porcentaje: item.porcentaje ?? 0,
+      }));
 
       setResultados({
         titulo: datos?.eleccion?.titulo ?? eleccion.titulo,
@@ -221,7 +219,7 @@ export default function EleccionesPage() {
         filas,
       });
       setVista("resultados");
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(
         err,
         "Los resultados de esta elección todavía no están disponibles",

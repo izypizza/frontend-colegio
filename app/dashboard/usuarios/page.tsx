@@ -17,7 +17,7 @@ import {
   CreateUserPayload,
   RoleOption,
 } from "@/src/types/models";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/src/features/auth";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
@@ -98,21 +98,7 @@ export default function UsuariosPage() {
     "todos" | "estudiante" | "docente" | "padre"
   >("todos");
 
-  useEffect(() => {
-    fetchUsers();
-    fetchRoleOptions();
-    if (activeTab === "sin-usuario") {
-      fetchTodasPersonasSinUsuario();
-    }
-  }, [activeTab]);
-
-  useEffect(() => {
-    if (activeTab === "usuarios") {
-      fetchUsers();
-    }
-  }, [currentPage, perPage]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       const data = await userManagementService.getAll({
@@ -126,7 +112,7 @@ export default function UsuariosPage() {
         "data" in data &&
         "current_page" in data
       ) {
-        setUsers(data.data);
+        setUsers(data.data ?? data.users ?? []);
         setPaginationData({
           total: data.total || 0,
           lastPage: data.last_page || 1,
@@ -140,18 +126,18 @@ export default function UsuariosPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPage, perPage, setPaginationData, handleError]);
 
-  const fetchRoleOptions = async () => {
+  const fetchRoleOptions = useCallback(async () => {
     try {
       const opciones = await roleService.opciones();
       setRoles(opciones);
     } catch (err: unknown) {
       handleError(err, "Error al cargar los roles activos");
     }
-  };
+  }, [handleError]);
 
-  const fetchTodasPersonasSinUsuario = async () => {
+  const fetchTodasPersonasSinUsuario = useCallback(async () => {
     try {
       setLoading(true);
       const [estudiantes, docentes, padres] = await Promise.all([
@@ -165,7 +151,21 @@ export default function UsuariosPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleError]);
+
+  useEffect(() => {
+    void fetchUsers();
+    void fetchRoleOptions();
+    if (activeTab === "sin-usuario") {
+      void fetchTodasPersonasSinUsuario();
+    }
+  }, [activeTab, fetchUsers, fetchRoleOptions, fetchTodasPersonasSinUsuario]);
+
+  useEffect(() => {
+    if (activeTab === "usuarios") {
+      void fetchUsers();
+    }
+  }, [activeTab, currentPage, perPage, fetchUsers]);
 
   const handleAsignarUsuarioRapido = async (
     persona: PersonaSinUsuario,
@@ -296,7 +296,7 @@ export default function UsuariosPage() {
   };
 
   const handleOpenEstadoModal = (user: User) => {
-    if (user.role !== "estudiante" || !user.persona) {
+    if (user.role !== "estudiante" || !user.persona || !user.persona.id) {
       setError("Solo se puede cambiar estado de estudiantes");
       return;
     }
@@ -311,7 +311,7 @@ export default function UsuariosPage() {
   };
 
   const handleUpdateEstado = async () => {
-    if (!editingUser || !editingUser.persona) return;
+    if (!editingUser?.persona?.id) return;
 
     try {
       await userManagementService.updateEstadoEstudiante(

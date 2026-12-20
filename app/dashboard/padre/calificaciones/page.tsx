@@ -18,8 +18,6 @@ import {
   PolarRadiusAxis,
   Radar,
   Legend,
-  LineChart,
-  Line,
 } from "recharts";
 
 interface Estudiante {
@@ -90,8 +88,8 @@ export default function CalificacionesHijosPage() {
   const fetchCalificaciones = async () => {
     try {
       setLoading(true);
-      const response = (await padrePortalService.calificacionesHijos()) as any;
-      const hijosData = response.hijos || [];
+      const response = await padrePortalService.calificacionesHijos();
+      const hijosData = (response.hijos || []) as Estudiante[];
 
       setHijos(hijosData);
     } catch (error) {

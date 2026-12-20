@@ -25,7 +25,7 @@ export default function MisPermisosPage() {
       setLoading(true);
       const data = await apiClient.get("/mi-permiso-especial");
       setPermiso(data as MiPermiso);
-    } catch (err) {
+    } catch {
       setError("Error al cargar tus permisos");
     } finally {
       setLoading(false);

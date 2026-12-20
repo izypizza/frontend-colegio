@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/src/features/auth";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
@@ -8,7 +8,6 @@ import { usePagination } from "@/src/hooks/usePagination";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { userManagementService } from "@/src/lib/services";
 import { User } from "@/src/types/models";
-import { UserRole } from "@/src/types";
 import { PermissionGuard } from "@/src/components/auth";
 import {
   Alert,
@@ -62,33 +61,33 @@ export default function BibliotecariosPage() {
   });
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    fetchData();
-  }, [currentPage, perPage]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const data = await userManagementService.getAll({
         page: currentPage,
         per_page: perPage,
       });
-      const usersArray = (
-        Array.isArray(data) ? data : (data as any)?.data || []
-      ) as User[];
-      setItems(usersArray.filter((u: User) => u.role === ROLE));
-      if (data && typeof data === "object" && "last_page" in (data as any)) {
+      const usersArray = Array.isArray(data)
+        ? data
+        : data.data ?? data.users ?? [];
+      setItems(usersArray.filter((u) => u.role === ROLE));
+      if (!Array.isArray(data) && data.last_page !== undefined) {
         setPaginationData({
-          total: (data as any).total || 0,
-          lastPage: (data as any).last_page || 1,
+          total: data.total ?? 0,
+          lastPage: data.last_page || 1,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al cargar bibliotecarios");
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPage, perPage, setPaginationData, handleError]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   const handleCreate = async () => {
     if (!createForm.name || !createForm.email || !createForm.password) {
@@ -107,7 +106,7 @@ export default function BibliotecariosPage() {
       closeCreate();
       setCreateForm({ name: "", email: "", password: "", is_active: true });
       await fetchData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al crear bibliotecario");
     }
   };
@@ -121,14 +120,17 @@ export default function BibliotecariosPage() {
   const handleUpdate = async () => {
     if (!editingUser) return;
     try {
-      const payload: any = { name: editForm.name, email: editForm.email };
+      const payload: Record<string, unknown> = {
+        name: editForm.name,
+        email: editForm.email,
+      };
       if (editForm.password) payload.password = editForm.password;
       await userManagementService.update(editingUser.id, payload);
       setSuccess("Bibliotecario actualizado");
       closeEdit();
       setEditingUser(null);
       await fetchData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al actualizar bibliotecario");
     }
   };
@@ -140,7 +142,7 @@ export default function BibliotecariosPage() {
       await userManagementService.toggleActive(u.id);
       setSuccess("Estado actualizado");
       await fetchData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al cambiar estado");
     }
   };

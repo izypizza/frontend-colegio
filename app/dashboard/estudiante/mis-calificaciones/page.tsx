@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/src/components/ui";
 import { Pagination } from "@/src/components/ui/Pagination";
 import { estudiantePortalService, periodoService } from "@/src/lib/services";
-import { useAuth } from "@/src/features/auth";
 import {
   BarChart,
   Bar,
@@ -29,16 +28,24 @@ import {
 interface Calificacion {
   id: number;
   nota: number;
-  observaciones?: string;
-  materia: {
+  observaciones?: string | null;
+  periodo_academico_id?: number;
+  materia?: {
     id: number;
     nombre: string;
   };
-  periodo: {
+  periodo?: {
+    id: number;
+    nombre: string;
+  };
+  periodo_academico?: {
     id: number;
     nombre: string;
   };
 }
+
+const obtenerPeriodoId = (c: Calificacion): number | undefined =>
+  c.periodo_academico_id ?? c.periodo_academico?.id ?? c.periodo?.id;
 
 interface CalificacionesData {
   calificaciones: Calificacion[];
@@ -58,15 +65,11 @@ interface PaginationMeta {
 }
 
 export default function MisCalificacionesPage() {
-  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<CalificacionesData | null>(null);
   const [allData, setAllData] = useState<Calificacion[]>([]);
   const [periodos, setPeriodos] = useState<Periodo[]>([]);
   const [selectedPeriodo, setSelectedPeriodo] = useState<number | null>(null);
-  const [nivelEstudiante, setNivelEstudiante] = useState<
-    "primaria" | "secundaria" | null
-  >(null);
   const [pagination, setPagination] = useState<PaginationMeta>({
     current_page: 1,
     last_page: 1,
@@ -78,12 +81,6 @@ export default function MisCalificacionesPage() {
     fetchPeriodos();
     fetchTodasLasCalificaciones(); // Cargar todas al inicio para gráficos
   }, []);
-
-  useEffect(() => {
-    if (selectedPeriodo && allData.length > 0) {
-      filtrarYCalcularPorPeriodo();
-    }
-  }, [selectedPeriodo, allData]);
 
   const handlePageChange = (page: number) => {
     setPagination((prev) => ({ ...prev, current_page: page }));
@@ -98,7 +95,7 @@ export default function MisCalificacionesPage() {
       const response = await periodoService.getAll();
       const periodosData = Array.isArray(response)
         ? response
-        : (response as any).data || response;
+        : response?.data || [];
       setPeriodos(periodosData);
 
       if (Array.isArray(periodosData) && periodosData.length > 0) {
@@ -118,20 +115,13 @@ export default function MisCalificacionesPage() {
   const fetchTodasLasCalificaciones = async () => {
     try {
       setLoading(true);
-      const [calificacionesResponse, perfilResponse] = await Promise.all([
-        estudiantePortalService.misCalificaciones({
-          per_page: 1000, // Obtener todas las calificaciones
-        }),
-        estudiantePortalService.miPerfil(),
-      ]);
+      const calificacionesResponse =
+        await estudiantePortalService.misCalificaciones({
+          per_page: 1000,
+        });
 
       const todasCalificaciones = calificacionesResponse.calificaciones || [];
       setAllData(todasCalificaciones);
-
-      // Obtener nivel del estudiante
-      const estudianteData = perfilResponse.estudiante || perfilResponse;
-      const nivel = estudianteData?.seccion?.grado?.nivel || "secundaria";
-      setNivelEstudiante(nivel);
     } catch (error) {
       console.error("Error al cargar calificaciones:", error);
     } finally {
@@ -139,12 +129,14 @@ export default function MisCalificacionesPage() {
     }
   };
 
-  const filtrarYCalcularPorPeriodo = () => {
+  const filtrarYCalcularPorPeriodo = useCallback(() => {
     if (!allData || allData.length === 0) return;
 
     // Filtrar por periodo seleccionado
     const calificacionesFiltradas = selectedPeriodo
-      ? allData.filter((c: Calificacion) => c.periodo.id === selectedPeriodo)
+      ? allData.filter(
+          (c: Calificacion) => obtenerPeriodoId(c) === selectedPeriodo,
+        )
       : allData;
 
     // Calcular promedio del periodo
@@ -160,12 +152,13 @@ export default function MisCalificacionesPage() {
       calificaciones: calificacionesFiltradas,
       promedio: Number(promedio.toFixed(2)),
     });
-  };
+  }, [allData, selectedPeriodo]);
 
-  const fetchCalificaciones = async (page = 1) => {
-    // Esta función ya no se usa, la dejo por compatibilidad
-    return;
-  };
+  useEffect(() => {
+    if (selectedPeriodo && allData.length > 0) {
+      filtrarYCalcularPorPeriodo();
+    }
+  }, [selectedPeriodo, allData, filtrarYCalcularPorPeriodo]);
 
   const getNotaColor = (nota: number) => {
     if (nota >= 16) return "text-green-600 font-bold";
@@ -181,41 +174,35 @@ export default function MisCalificacionesPage() {
     return "Reprobado";
   };
 
-  // Función para obtener indicador visual según nota
-  const getIndicadorNota = (nota: number) => {
-    if (nivelEstudiante !== "primaria") return null;
-
-    if (nota >= 18) return "Excelente";
-    if (nota >= 16) return "Muy Bueno";
-    if (nota >= 14) return "Bueno";
-    if (nota >= 11) return "Aprobado";
-    if (nota >= 8) return "Bajo";
-    return "Reprobado";
-  };
-
   // Preparar datos para gráficas
   const prepararDatosGraficas = () => {
     if (!data || !data.calificaciones) return null;
 
     // Datos para gráfico de barras por materia
-    const barData = data.calificaciones.map((c) => ({
-      materia:
-        c.materia.nombre.length > 20
-          ? c.materia.nombre.substring(0, 20) + "..."
-          : c.materia.nombre,
-      nota: Number(c.nota || 0),
-      nombreCompleto: c.materia.nombre,
-    }));
+    const barData = data.calificaciones.map((c) => {
+      const nombreMateria = c.materia?.nombre ?? "Sin materia";
+      return {
+        materia:
+          nombreMateria.length > 20
+            ? nombreMateria.substring(0, 20) + "..."
+            : nombreMateria,
+        nota: Number(c.nota || 0),
+        nombreCompleto: nombreMateria,
+      };
+    });
 
     // Datos para gráfico de radar
-    const radarData = data.calificaciones.map((c) => ({
-      materia:
-        c.materia.nombre.length > 15
-          ? c.materia.nombre.substring(0, 15) + "..."
-          : c.materia.nombre,
-      nota: Number(c.nota || 0),
-      promedio: Number(data.promedio || 0),
-    }));
+    const radarData = data.calificaciones.map((c) => {
+      const nombreMateria = c.materia?.nombre ?? "Sin materia";
+      return {
+        materia:
+          nombreMateria.length > 15
+            ? nombreMateria.substring(0, 15) + "..."
+            : nombreMateria,
+        nota: Number(c.nota || 0),
+        promedio: Number(data.promedio || 0),
+      };
+    });
 
     // Datos para gráfico de dona (distribución de notas)
     const distribucion = {
@@ -253,7 +240,7 @@ export default function MisCalificacionesPage() {
     // Datos para evolución por periodo (si hay múltiples periodos)
     const evolucionData = periodos.map((periodo) => {
       const calificacionesPeriodo = allData.filter(
-        (c) => c.periodo.id === periodo.id,
+        (c) => obtenerPeriodoId(c) === periodo.id,
       );
       const promedioPeriodo =
         calificacionesPeriodo.length > 0
@@ -527,7 +514,7 @@ export default function MisCalificacionesPage() {
                   <tr key={calificacion.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-gray-900">
-                        {calificacion.materia.nombre}
+                        {calificacion.materia?.nombre ?? "Sin materia"}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">

@@ -8,7 +8,20 @@ export interface User {
   role_label?: string;
   is_active: boolean;
   created_at: string;
-  persona?: any;
+  persona?: {
+    id?: number;
+    estado?: "activo" | "suspendido" | "egresado";
+    nombres?: string;
+    apellido_paterno?: string;
+    apellido_materno?: string;
+    especialidad?: string;
+    dni?: string;
+    nombre_completo?: string;
+    grado?: string;
+    seccion?: string;
+    email?: string;
+    hijos_count?: number;
+  };
   // Relaciones específicas por rol
   docente?: {
     id: number;
@@ -411,6 +424,50 @@ export interface AsignacionDocenteMateria {
   updated_at: string;
 }
 
+export interface EstudiantePortalDocente {
+  id: number;
+  nombres: string;
+  apellido_paterno: string;
+  apellido_materno: string;
+  codigo_estudiante: string;
+  dni: string | null;
+  seccion_id: number;
+  seccion: {
+    id: number;
+    nombre: string;
+    grado: { nombre: string; nivel?: string };
+  };
+  estado_matricula: string | null;
+  matriculado: boolean;
+}
+
+export interface AsignacionPortalDocente {
+  id: number;
+  docente_id: number;
+  materia_id: number;
+  seccion_id: number;
+  periodo_academico_id: number;
+  materia: Materia;
+  seccion: {
+    id: number;
+    nombre: string;
+    grado: { nombre: string; nivel: string };
+  };
+  periodo_academico: Pick<PeriodoAcademico, "id" | "nombre" | "estado">;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PadrePortalDocente
+  extends Pick<Padre, "id" | "nombres" | "apellido_paterno" | "apellido_materno"> {
+  estudiantes: Array<
+    Pick<
+      Estudiante,
+      "id" | "nombres" | "apellido_paterno" | "apellido_materno"
+    >
+  >;
+}
+
 // Horario
 export interface Horario {
   id: number;
@@ -460,6 +517,172 @@ export interface Calificacion {
   updated_at: string;
 }
 
+export interface Competencia {
+  id: number;
+  materia_id: number;
+  ciclo: string;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  orden: number;
+  activo: boolean;
+  materia?: Pick<Materia, "id" | "nombre">;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CompetenciaPayload {
+  materia_id: number;
+  ciclo: string;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  orden?: number;
+  activo?: boolean;
+}
+
+export interface CompetenciaSeccion {
+  seccion: { id: number; nombre: string; ciclo: string | null };
+  competencias: Competencia[];
+}
+
+export interface CatalogoCompetenciasSeccion {
+  seccion: { id: number; nombre: string; ciclo: string | null };
+  areas: Array<{
+    materia_id: number;
+    materia: string | null;
+    competencias: Array<
+      Pick<Competencia, "id" | "codigo" | "nombre" | "orden">
+    >;
+  }>;
+}
+
+export interface CalificacionCompetenciaRegistro {
+  id: number;
+  estudiante_id: number;
+  competencia_id: number;
+  periodo_academico_id: number;
+  escala: "literal" | "numerica";
+  nivel: string | null;
+  nota: number | null;
+  conclusion_descriptiva: string | null;
+  competencia?: Pick<
+    Competencia,
+    "id" | "materia_id" | "ciclo" | "codigo" | "nombre"
+  > & { materia?: Pick<Materia, "id" | "nombre"> };
+  periodo_academico?: Pick<PeriodoAcademico, "id" | "nombre" | "anio">;
+}
+
+export interface LibroNotasCurso {
+  seccion: { id: number; nombre: string; ciclo: string | null };
+  materia: Pick<Materia, "id" | "nombre">;
+  periodo: Pick<PeriodoAcademico, "id" | "nombre" | "anio">;
+  competencias: Array<Pick<Competencia, "id" | "codigo" | "nombre">>;
+  estudiantes: Array<{
+    id: number;
+    nombres: string;
+    apellido_paterno: string;
+    apellido_materno: string;
+    dni: string | null;
+    niveles: Array<{
+      competencia_id: number;
+      nivel: string | null;
+      nota: number | null;
+      conclusion_descriptiva: string | null;
+    }>;
+  }>;
+}
+
+export interface CompetenciaConsolidado {
+  estudiante: { id: number; nombre_completo: string; ciclo: string };
+  periodo: { id: number; nombre: string; anio: number };
+  areas: Array<{
+    materia_id: number;
+    materia: string | null;
+    ciclo: string | null;
+    competencias: Array<{
+      competencia_id: number;
+      codigo: string;
+      nombre: string;
+      nivel: string | null;
+      nota: number | null;
+      escala: "literal" | "numerica" | null;
+      conclusion_descriptiva: string | null;
+      registrada: boolean;
+    }>;
+    requiere_conclusion: boolean;
+    completas: boolean;
+  }>;
+}
+
+export interface RegistroCalificacionCompetencia {
+  estudiante_id: number;
+  competencia_id: number;
+  nivel?: string | null;
+  nota?: number | null;
+  conclusion_descriptiva?: string | null;
+}
+
+export interface ActividadEvaluacion {
+  id: number;
+  competencia_id: number;
+  periodo_academico_id: number;
+  nombre: string;
+  tipo: string;
+  peso: number;
+  fecha?: string | null;
+  orden?: number;
+}
+
+export interface ActividadEvaluacionResponse {
+  competencia: {
+    id: number;
+    codigo: string;
+    nombre: string;
+    materia: string | null;
+    ciclo: string | null;
+  };
+  actividades: ActividadEvaluacion[];
+  peso_total: number;
+  notas: Record<
+    string,
+    Record<string, { nota: number | null; observacion?: string | null }>
+  >;
+}
+
+export interface ResultadoEvaluacionPonderada {
+  promedio: number;
+  nivel: string | null;
+  peso_total: number;
+  actividades: Array<{
+    actividad_id: number;
+    nombre: string;
+    tipo: string;
+    peso: number;
+    nota: number;
+    nivel: string | null;
+  }>;
+}
+
+export interface EstadisticaCalificacionGrupo {
+  promedio: number;
+  aprobados: number;
+  desaprobados: number;
+  total: number;
+}
+
+export interface EstadisticasCalificaciones {
+  general: EstadisticaCalificacionGrupo & { porcentaje_aprobados: number };
+  por_nivel: Record<string, EstadisticaCalificacionGrupo>;
+  por_grado: Array<EstadisticaCalificacionGrupo & { grado: string }>;
+  distribucion: {
+    excelente: number;
+    bueno: number;
+    regular: number;
+    deficiente: number;
+  };
+}
+
 // Dashboard Stats
 export interface DashboardStats {
   estudiantes: number;
@@ -479,10 +702,62 @@ export interface Notificacion {
   titulo: string;
   mensaje: string;
   tipo?: string;
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
   leido_at?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CategoriaLibro {
+  id: number;
+  nombre: string;
+}
+
+export interface LibroBiblioteca {
+  id: number;
+  titulo: string;
+  tipo: "fisico" | "digital";
+  autor: string;
+  isbn?: string | null;
+  editorial?: string | null;
+  anio_publicacion?: number | null;
+  cantidad_total: number;
+  cantidad_disponible: number;
+  categoria_id: number;
+  categoria?: CategoriaLibro;
+  disponible: boolean;
+  url_digital?: string | null;
+  formato_digital?: string | null;
+}
+
+export interface EjemplarLibroBiblioteca {
+  id: number;
+  codigo: string;
+  estado: string;
+}
+
+export interface EstudiantePrestamoDisponible {
+  user_id: number;
+  estudiante_id: number | null;
+  nombre_completo: string;
+  dni: string | null;
+  seccion: string | null;
+}
+
+export interface PrestamoBiblioteca {
+  id: number;
+  libro_id: number;
+  ejemplar_id?: number | null;
+  ejemplar?: EjemplarLibroBiblioteca | null;
+  estudiante_id?: number | null;
+  user_id: number;
+  fecha_prestamo: string;
+  fecha_devolucion: string | null;
+  devuelto: boolean;
+  estado: "pendiente" | "aprobado" | "rechazado" | "devuelto";
+  estudiante?: { nombre_completo?: string };
+  libro?: Pick<LibroBiblioteca, "id" | "titulo" | "autor">;
+  usuario?: Pick<User, "id" | "name" | "email">;
 }
 
 // Chat
@@ -496,6 +771,13 @@ export interface ChatConversacion {
   updated_at: string;
 }
 
+export interface ChatConversacionConRelaciones extends ChatConversacion {
+  docente?: Docente;
+  padre?: Padre;
+  estudiante?: Estudiante | null;
+  mensajes_no_leidos?: number;
+}
+
 export interface ChatMensaje {
   id: number;
   conversacion_id: number;
@@ -504,6 +786,42 @@ export interface ChatMensaje {
   leido_at?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ChatMensajeConUsuario extends ChatMensaje {
+  user?: Pick<User, "id" | "name">;
+}
+
+export interface PortalHijo {
+  id: number;
+  nombre: string;
+  apellido: string;
+  codigo: string;
+  email: string | null;
+  seccion_id: number | null;
+  seccion: {
+    id: number;
+    nombre: string;
+    grado: { id: number; nombre: string; nivel: string };
+  } | null;
+}
+
+export interface HorarioPortalHijo {
+  id: number;
+  nombre_completo: string;
+  seccion: string | null;
+  grado?: string | null;
+  nivel?: string | null;
+  ciclo?: string | null;
+}
+
+export interface BloqueHorarioPortalHijo {
+  id: number;
+  dia: string;
+  hora_inicio: string;
+  hora_fin: string;
+  materia: string | null;
+  docente: string | null;
 }
 
 // Roles y permisos configurables

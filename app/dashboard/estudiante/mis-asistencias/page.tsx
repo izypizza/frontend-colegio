@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/src/components/ui";
 import { Pagination } from "@/src/components/ui/Pagination";
 import { estudiantePortalService } from "@/src/lib/services";
@@ -25,7 +25,7 @@ interface Asistencia {
   fecha: string;
   estado: string;
   observaciones?: string;
-  materia: {
+  materia?: {
     id: number;
     nombre: string;
   };
@@ -48,6 +48,20 @@ interface PaginationMeta {
   total: number;
 }
 
+interface AsistenciasPorMateria {
+  materia: string;
+  presente: number;
+  ausente: number;
+  tardanza: number;
+  total: number;
+}
+
+interface AsistenciasPorSemana {
+  semana: string;
+  presentes: number;
+  total: number;
+}
+
 export default function MisAsistenciasPage() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<AsistenciasData | null>(null);
@@ -62,10 +76,6 @@ export default function MisAsistenciasPage() {
     total: 0,
   });
 
-  useEffect(() => {
-    fetchAsistencias(pagination.current_page);
-  }, [pagination.current_page]);
-
   const handlePageChange = (page: number) => {
     setPagination((prev) => ({ ...prev, current_page: page }));
   };
@@ -74,7 +84,7 @@ export default function MisAsistenciasPage() {
     setPagination((prev) => ({ ...prev, per_page: perPage, current_page: 1 }));
   };
 
-  const fetchAsistencias = async (page = 1) => {
+  const fetchAsistencias = useCallback(async (page = 1) => {
     try {
       setLoading(true);
       const params = {
@@ -100,11 +110,14 @@ export default function MisAsistenciasPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filtros, pagination.per_page]);
+
+  useEffect(() => {
+    void fetchAsistencias(pagination.current_page);
+  }, [fetchAsistencias, pagination.current_page]);
 
   const handleFiltrar = () => {
     setPagination((prev) => ({ ...prev, current_page: 1 }));
-    fetchAsistencias(1);
   };
 
   const getEstadoBadge = (estado: string) => {
@@ -112,6 +125,8 @@ export default function MisAsistenciasPage() {
       presente: { color: "bg-green-100 text-green-800", text: "Presente" },
       ausente: { color: "bg-red-100 text-red-800", text: "Ausente" },
       tarde: { color: "bg-yellow-100 text-yellow-800", text: "Llegó Tarde" },
+      justificado: { color: "bg-blue-100 text-blue-800", text: "Justificado" },
+      permiso: { color: "bg-indigo-100 text-indigo-800", text: "Permiso" },
     };
     const { color, text } = estados[estado] || {
       color: "bg-gray-100 text-gray-800",
@@ -143,21 +158,30 @@ export default function MisAsistenciasPage() {
       presente: data.asistencias.filter((a) => a.estado === "presente").length,
       ausente: data.asistencias.filter((a) => a.estado === "ausente").length,
       tarde: data.asistencias.filter((a) => a.estado === "tarde").length,
+      justificado: data.asistencias.filter((a) => a.estado === "justificado")
+        .length,
+      permiso: data.asistencias.filter((a) => a.estado === "permiso").length,
     };
 
     const pieData = [
       { name: "Presente", value: distribucion.presente, color: "#10B981" },
       { name: "Ausente", value: distribucion.ausente, color: "#EF4444" },
       { name: "Llegó Tarde", value: distribucion.tarde, color: "#F59E0B" },
+      {
+        name: "Justificado",
+        value: distribucion.justificado,
+        color: "#3B82F6",
+      },
+      { name: "Permiso", value: distribucion.permiso, color: "#6366F1" },
     ].filter((item) => item.value > 0);
 
     // Asistencias por materia
-    const asistenciasPorMateria: Record<string, any> = {};
+    const asistenciasPorMateria: Record<string, AsistenciasPorMateria> = {};
     data.asistencias.forEach((a) => {
-      const materiaId = a.materia.id;
+      const materiaId = a.materia?.id ?? "sin-materia";
       if (!asistenciasPorMateria[materiaId]) {
         asistenciasPorMateria[materiaId] = {
-          materia: a.materia.nombre,
+          materia: a.materia?.nombre ?? "Sin materia",
           presente: 0,
           ausente: 0,
           tardanza: 0,
@@ -170,13 +194,13 @@ export default function MisAsistenciasPage() {
       if (a.estado === "tarde") asistenciasPorMateria[materiaId].tardanza++;
     });
 
-    const barData = Object.values(asistenciasPorMateria).map((item: any) => ({
+    const barData = Object.values(asistenciasPorMateria).map((item) => ({
       ...item,
       porcentaje: ((item.presente / item.total) * 100).toFixed(1),
     }));
 
     // Tendencia semanal
-    const asistenciasPorSemana: Record<string, any> = {};
+    const asistenciasPorSemana: Record<string, AsistenciasPorSemana> = {};
     data.asistencias.forEach((a) => {
       const fecha = new Date(a.fecha);
       const semana = `Sem ${Math.ceil(fecha.getDate() / 7)}`;
@@ -187,7 +211,7 @@ export default function MisAsistenciasPage() {
       if (a.estado === "presente") asistenciasPorSemana[semana].presentes++;
     });
 
-    const lineData = Object.values(asistenciasPorSemana).map((item: any) => ({
+    const lineData = Object.values(asistenciasPorSemana).map((item) => ({
       ...item,
       porcentaje: ((item.presentes / item.total) * 100).toFixed(1),
     }));
@@ -455,7 +479,7 @@ export default function MisAsistenciasPage() {
                 <XAxis dataKey="semana" />
                 <YAxis domain={[0, 100]} />
                 <Tooltip
-                  formatter={(value: any) => [`${value}%`, "Porcentaje"]}
+                  formatter={(value) => [`${value}%`, "Porcentaje"]}
                 />
                 <Legend />
                 <Line
@@ -512,7 +536,7 @@ export default function MisAsistenciasPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-gray-900">
-                        {asistencia.materia.nombre}
+                        {asistencia.materia?.nombre ?? "Sin materia"}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">

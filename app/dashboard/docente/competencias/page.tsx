@@ -69,10 +69,10 @@ export default function CalificarCompetenciasPage() {
       try {
         setCargando(true);
         const [respuestaAsignaciones, respuestaEstudiantes] =
-          (await Promise.all([
+          await Promise.all([
             docentePortalService.misAsignaciones(),
             docentePortalService.misEstudiantes(),
-          ])) as any[];
+          ]);
 
         setAsignaciones(respuestaAsignaciones.asignaciones || []);
         setEstudiantes(respuestaEstudiantes.estudiantes || []);
@@ -84,7 +84,7 @@ export default function CalificarCompetenciasPage() {
     };
 
     cargarInicial();
-  }, []);
+  }, [handleError]);
 
   useEffect(() => {
     if (!asignacionActual) {
@@ -114,7 +114,7 @@ export default function CalificarCompetenciasPage() {
         const mapaValores: Record<string, string> = {};
         const mapaConclusiones: Record<string, string> = {};
 
-        registros.forEach((registro: any) => {
+        registros.forEach((registro) => {
           const clave = `${registro.estudiante_id}-${registro.competencia_id}`;
           mapaValores[clave] =
             registro.escala === "numerica"
@@ -133,7 +133,7 @@ export default function CalificarCompetenciasPage() {
     };
 
     cargarCompetencias();
-  }, [asignacionId]);
+  }, [asignacionActual, handleError]);
 
   const estudiantesDeLaSeccion = useMemo(
     () =>
@@ -176,7 +176,13 @@ export default function CalificarCompetenciasPage() {
   const guardar = async () => {
     if (!asignacionActual || guardando) return;
 
-    const registros: any[] = [];
+    const registros: Array<{
+      estudiante_id: number;
+      competencia_id: number;
+      nivel: string | null;
+      nota: number | null;
+      conclusion_descriptiva: string | null;
+    }> = [];
     const faltantes: string[] = [];
 
     estudiantesDeLaSeccion.forEach((estudiante) => {

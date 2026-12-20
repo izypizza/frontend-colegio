@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
 import { notificacionService } from "@/src/lib/services";
 import { Notificacion } from "@/src/types/models";
 import { useAutoRefresh } from "@/src/hooks/useAutoRefresh";
@@ -11,11 +11,24 @@ export const NotificationBell: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    fetchNotificaciones();
+  const fetchNotificaciones = useCallback(async () => {
+    try {
+      const response = await notificacionService.getAll({
+        no_leidas: true,
+      });
+      setNotificaciones(response.data || []);
+    } catch (error) {
+      console.error("Error al cargar notificaciones:", error);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  useAutoRefresh(() => fetchNotificaciones(), { intervaloMs: 20000 });
+  useEffect(() => {
+    void fetchNotificaciones();
+  }, [fetchNotificaciones]);
+
+  useAutoRefresh(fetchNotificaciones, { intervaloMs: 20000 });
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -35,19 +48,6 @@ export const NotificationBell: React.FC = () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [isOpen]);
-
-  const fetchNotificaciones = async () => {
-    try {
-      const response = (await notificacionService.getAll({
-        no_leidas: true,
-      })) as { data: Notificacion[] };
-      setNotificaciones(response.data || []);
-    } catch (error) {
-      console.error("Error al cargar notificaciones:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const marcarLeida = async (id: number) => {
     try {

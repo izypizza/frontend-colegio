@@ -19,18 +19,18 @@ import {
 } from "@/src/lib/services";
 import {
   Calificacion,
+  EstadisticasCalificaciones,
   Estudiante,
   Materia,
   PeriodoAcademico,
 } from "@/src/types/models";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/src/features/auth";
 import EstadisticasAvanzadas from "./components/EstadisticasAvanzadas";
 import { useRouter } from "next/navigation";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 import { useModalState } from "@/src/hooks/useModalState";
 import { usePagination } from "@/src/hooks/usePagination";
 
@@ -43,6 +43,27 @@ const obtenerPeriodosVigentes = (datos: unknown): PeriodoAcademico[] => {
   const anioActual = new Date().getFullYear();
 
   return lista.filter((periodo) => !periodo.anio || periodo.anio <= anioActual);
+};
+
+const listaDe = <T,>(respuesta: unknown): T[] => {
+  if (Array.isArray(respuesta)) return respuesta as T[];
+  if (
+    respuesta &&
+    typeof respuesta === "object" &&
+    "data" in respuesta &&
+    Array.isArray(respuesta.data)
+  ) {
+    return respuesta.data as T[];
+  }
+  return [];
+};
+
+type EstudianteResumen = Pick<
+  Estudiante,
+  "id" | "nombres" | "apellido_paterno" | "apellido_materno"
+> & {
+  nombre_completo?: string;
+  dni?: string | null;
 };
 
 export default function CalificacionesPage() {
@@ -73,14 +94,14 @@ export default function CalificacionesPage() {
   }, [user, router]);
 
   const [calificaciones, setCalificaciones] = useState<Calificacion[]>([]);
-  const [estudiantes, setEstudiantes] = useState<Estudiante[]>([]);
-  const [estudianteElegido, setEstudianteElegido] = useState<Estudiante | null>(
-    null,
-  );
+  const [estudiantes, setEstudiantes] = useState<EstudianteResumen[]>([]);
+  const [estudianteElegido, setEstudianteElegido] =
+    useState<EstudianteResumen | null>(null);
   const [buscandoEstudiantes, setBuscandoEstudiantes] = useState(false);
   const [materias, setMaterias] = useState<Materia[]>([]);
   const [periodos, setPeriodos] = useState<PeriodoAcademico[]>([]);
-  const [estadisticas, setEstadisticas] = useState<any>(null);
+  const [estadisticas, setEstadisticas] =
+    useState<EstadisticasCalificaciones | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingEstadisticas, setLoadingEstadisticas] = useState(false);
   const [editingItem, setEditingItem] = useState<Calificacion | null>(null);
@@ -100,25 +121,6 @@ export default function CalificacionesPage() {
 
   const listadoPaginadoEnServidor =
     user?.role === "admin" || user?.role === "auxiliar";
-
-  useEffect(() => {
-    const demora = searchTerm || filterMateria || filterPeriodo ? 400 : 0;
-    const temporizador = setTimeout(() => {
-      fetchData();
-    }, demora);
-
-    return () => clearTimeout(temporizador);
-  }, [currentPage, perPage, searchTerm, filterMateria, filterPeriodo]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, filterMateria, filterPeriodo]);
-
-  useEffect(() => {
-    if (user?.role === "admin" || user?.role === "auxiliar") {
-      fetchEstadisticas();
-    }
-  }, [filterPeriodo]);
 
   // La búsqueda de estudiantes se resuelve en el servidor: antes se traían los
   // ~1000 del colegio solo para filtrarlos en el navegador.
@@ -152,9 +154,9 @@ export default function CalificacionesPage() {
     }, 350);
 
     return () => clearTimeout(temporizador);
-  }, [busquedaEstudiante, isModalOpen, user]);
+  }, [busquedaEstudiante, isModalOpen, user, handleError]);
 
-  const fetchEstadisticas = async () => {
+  const fetchEstadisticas = useCallback(async () => {
     if (user?.role !== "admin" && user?.role !== "auxiliar") return;
 
     try {
@@ -168,9 +170,9 @@ export default function CalificacionesPage() {
     } finally {
       setLoadingEstadisticas(false);
     }
-  };
+  }, [user?.role, filterPeriodo, handleError]);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
 
@@ -181,32 +183,40 @@ export default function CalificacionesPage() {
           estudiantesData,
           asignacionesData,
           periodosData,
-        ] = (await Promise.all([
+        ] = await Promise.all([
           docentePortalService.misCalificaciones(),
           docentePortalService.misEstudiantes(),
           docentePortalService.misAsignaciones(),
           periodoService.getAll(),
-        ])) as any[];
+        ]);
 
         setCalificaciones(calificacionesData.calificaciones || []);
         setEstudiantes(estudiantesData.estudiantes || []);
 
         // Extraer materias únicas usando Map
-        const materiasMap = new Map();
-        asignacionesData.asignaciones?.forEach((a: any) => {
-          if (a.materia && !materiasMap.has(a.materia.id)) {
-            materiasMap.set(a.materia.id, a.materia);
-          }
-        });
+        const materiasMap = new Map<number, Materia>();
+        asignacionesData.asignaciones?.forEach(
+          (asignacion: { materia?: Materia | null }) => {
+            if (
+              asignacion.materia &&
+              !materiasMap.has(asignacion.materia.id)
+            ) {
+              materiasMap.set(
+                asignacion.materia.id,
+                asignacion.materia,
+              );
+            }
+          },
+        );
         const materiasUnicas = Array.from(materiasMap.values());
         setMaterias(materiasUnicas);
         setPeriodos(obtenerPeriodosVigentes(periodosData));
       } else if (user?.role === "estudiante") {
         // Estudiantes ven solo sus propias calificaciones
-        const [calificacionesData, periodosData] = (await Promise.all([
+        const [calificacionesData, periodosData] = await Promise.all([
           estudiantePortalService.misCalificaciones(),
           periodoService.getAll(),
-        ])) as any[];
+        ]);
 
         setCalificaciones(calificacionesData.calificaciones || []);
         setEstudiantes([]);
@@ -242,9 +252,7 @@ export default function CalificacionesPage() {
             lastPage: calificacionesData.last_page || 1,
           });
         } else {
-          const calificacionesArray = Array.isArray(calificacionesData)
-            ? calificacionesData
-            : (calificacionesData as any)?.data || [];
+          const calificacionesArray = listaDe<Calificacion>(calificacionesData);
           setCalificaciones(calificacionesArray);
         }
 
@@ -260,7 +268,35 @@ export default function CalificacionesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [
+    user?.role,
+    currentPage,
+    perPage,
+    searchTerm,
+    filterMateria,
+    filterPeriodo,
+    setPaginationData,
+    handleError,
+  ]);
+
+  useEffect(() => {
+    const demora = searchTerm || filterMateria || filterPeriodo ? 400 : 0;
+    const temporizador = setTimeout(() => {
+      void fetchData();
+    }, demora);
+
+    return () => clearTimeout(temporizador);
+  }, [fetchData, searchTerm, filterMateria, filterPeriodo]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, filterMateria, filterPeriodo, setCurrentPage]);
+
+  useEffect(() => {
+    if (user?.role === "admin" || user?.role === "auxiliar") {
+      void fetchEstadisticas();
+    }
+  }, [fetchEstadisticas, user?.role]);
 
   const handleCreate = () => {
     setEditingItem(null);
@@ -277,7 +313,7 @@ export default function CalificacionesPage() {
 
   const handleEdit = (item: Calificacion) => {
     setEditingItem(item);
-    setEstudianteElegido((item.estudiante as Estudiante) ?? null);
+    setEstudianteElegido(item.estudiante ?? null);
     setFormData({
       estudiante_id: item.estudiante_id.toString(),
       materia_id: item.materia_id.toString(),
@@ -383,14 +419,14 @@ export default function CalificacionesPage() {
   const calificacionesFiltradas = listadoPaginadoEnServidor
     ? calificaciones
     : calificaciones.filter((calificacion) => {
-        const estudiante = calificacion.estudiante as any;
+        const estudiante = calificacion.estudiante;
         const nombreCompleto = [
           estudiante?.nombres,
           estudiante?.apellido_paterno,
           estudiante?.apellido_materno,
           estudiante?.nombre_completo,
           estudiante?.dni,
-          (calificacion.materia as any)?.nombre,
+          calificacion.materia?.nombre,
         ]
           .filter(Boolean)
           .join(" ")
@@ -413,7 +449,7 @@ export default function CalificacionesPage() {
       key: "estudiante",
       label: "Estudiante",
       render: (value: unknown) => {
-        const estudiante = value as Estudiante;
+        const estudiante = value as EstudianteResumen;
         const nombreCompleto =
           estudiante?.nombre_completo ||
           `${estudiante?.apellido_paterno || ""} ${estudiante?.apellido_materno || ""}, ${estudiante?.nombres || ""}`.trim();
@@ -629,8 +665,8 @@ export default function CalificacionesPage() {
                     Estudiante
                   </p>
                   <p className="text-sm font-medium text-gray-900">
-                    {(editingItem.estudiante as Estudiante)?.nombre_completo ||
-                      `${(editingItem.estudiante as Estudiante)?.apellido_paterno || ""} ${(editingItem.estudiante as Estudiante)?.apellido_materno || ""}, ${(editingItem.estudiante as Estudiante)?.nombres || ""}`.trim() ||
+                    {editingItem.estudiante?.nombre_completo ||
+                      `${editingItem.estudiante?.apellido_paterno || ""} ${editingItem.estudiante?.apellido_materno || ""}, ${editingItem.estudiante?.nombres || ""}`.trim() ||
                       "N/A"}
                   </p>
                 </div>

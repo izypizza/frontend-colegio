@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Card, SelectBuscable, Table } from "@/src/components/ui";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import {

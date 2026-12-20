@@ -1,6 +1,7 @@
 "use client";
 
 import { Card } from "@/src/components/ui";
+import { EstadisticasCalificaciones } from "@/src/types/models";
 import { useState } from "react";
 import {
   BarChart,
@@ -19,7 +20,7 @@ import {
 } from "recharts";
 
 interface EstadisticasAvanzadasProps {
-  estadisticas: any;
+  estadisticas: EstadisticasCalificaciones | null;
 }
 
 export default function EstadisticasAvanzadas({
@@ -47,7 +48,7 @@ export default function EstadisticasAvanzadas({
 
   // Preparar datos para gráficas
   const datosNiveles = Object.entries(por_nivel || {}).map(
-    ([nivel, stats]: [string, any]) => ({
+    ([nivel, stats]) => ({
       nivel,
       promedio: stats.promedio,
       aprobados: stats.aprobados,
@@ -56,7 +57,7 @@ export default function EstadisticasAvanzadas({
     }),
   );
 
-  const datosGrados = (por_grado || []).map((grado: any) => ({
+  const datosGrados = (por_grado || []).map((grado) => ({
     grado: grado.grado.replace(/°/g, "").substring(0, 15),
     promedio: grado.promedio,
     aprobados: grado.aprobados,
@@ -377,7 +378,7 @@ export default function EstadisticasAvanzadas({
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {(por_grado || []).map((grado: any, idx: number) => (
+                  {(por_grado || []).map((grado, idx) => (
                     <tr key={idx} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                         {grado.grado}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { libroService, categoriaLibroService } from "@/src/lib/services";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
@@ -18,11 +18,6 @@ import {
   PermissionGuard,
   NoPermission,
 } from "@/src/components/auth/PermissionGuard";
-import { UserRole } from "@/src/types";
-import {
-  isForbiddenError,
-  getPermissionErrorInfo,
-} from "@/src/lib/permissions";
 
 interface Libro {
   id: number;
@@ -124,15 +119,7 @@ export default function LibrosPage() {
   const [filterTipo, setFilterTipo] = useState("");
   const [filterDisponible, setFilterDisponible] = useState("");
 
-  useEffect(() => {
-    // Solo cargar datos si el usuario tiene permisos
-    if (!user || !["admin", "bibliotecario"].includes(user.role)) {
-      return;
-    }
-    loadData();
-  }, [currentPage, perPage, user]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const [librosData, categoriasData] = await Promise.all([
@@ -152,12 +139,19 @@ export default function LibrosPage() {
       }
 
       setCategorias(extractArray<Categoria>(categoriasData));
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al cargar los datos");
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPage, perPage, setPaginationData, handleError]);
+
+  useEffect(() => {
+    if (!user || !["admin", "bibliotecario"].includes(user.role)) {
+      return;
+    }
+    void loadData();
+  }, [currentPage, perPage, user, loadData]);
 
   const handleCategoriaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,7 +161,7 @@ export default function LibrosPage() {
       closeCategoriaModal();
       setCategoriaForm({ nombre: "" });
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al crear categoría");
     }
   };
@@ -206,7 +200,7 @@ export default function LibrosPage() {
       closeModal();
       resetForm();
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al guardar el libro");
     }
   };
@@ -238,7 +232,7 @@ export default function LibrosPage() {
       await libroService.delete(id);
       setSuccess("Libro eliminado exitosamente");
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al eliminar el libro");
     }
   };

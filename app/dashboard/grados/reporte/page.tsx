@@ -103,10 +103,12 @@ export default function ReporteSeccionesPage() {
         if (activo) {
           setDatos(respuesta);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (activo) {
           setError(
-            err?.message || "No se pudo cargar el reporte de secciones.",
+            err instanceof Error
+              ? err.message
+              : "No se pudo cargar el reporte de secciones.",
           );
         }
       } finally {
@@ -136,8 +138,10 @@ export default function ReporteSeccionesPage() {
         blob as Blob,
         `reporte-secciones.${formato === "pdf" ? "pdf" : "xlsx"}`,
       );
-    } catch (err: any) {
-      setError(err?.message || "No se pudo generar el archivo.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo generar el archivo.",
+      );
     } finally {
       setDescargando(null);
     }
@@ -150,8 +154,12 @@ export default function ReporteSeccionesPage() {
       setNomina(null);
       const respuesta = await reporteService.nominaSeccion(fila.id);
       setNomina(respuesta);
-    } catch (err: any) {
-      setError(err?.message || "No se pudo cargar la nómina de la sección.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar la nómina de la sección.",
+      );
       setNominaAbierta(false);
     } finally {
       setCargandoNomina(false);
@@ -171,8 +179,10 @@ export default function ReporteSeccionesPage() {
         formato === "pdf" ? "pdf" : "xlsx"
       }`;
       descargarBlob(blob as Blob, nombre);
-    } catch (err: any) {
-      setError(err?.message || "No se pudo generar la nómina.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo generar la nómina.",
+      );
     } finally {
       setDescargando(null);
     }

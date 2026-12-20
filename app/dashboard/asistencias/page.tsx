@@ -25,13 +25,12 @@ import {
   Materia,
   Seccion,
 } from "@/src/types/models";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/src/features/auth";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { usePagination } from "@/src/hooks/usePagination";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 
 const ETIQUETA_ESTADO: Record<string, string> = {
   presente: "Presente",
@@ -66,8 +65,14 @@ const formatearFecha = (valor?: string | null) => {
   return `${coincidencia[3]}/${coincidencia[2]}/${coincidencia[1]}`;
 };
 
-const listaDe = <T,>(respuesta: any): T[] =>
-  Array.isArray(respuesta) ? respuesta : respuesta?.data || [];
+const listaDe = <T,>(respuesta: unknown): T[] => {
+  if (Array.isArray(respuesta)) return respuesta as T[];
+  if (respuesta && typeof respuesta === "object" && "data" in respuesta) {
+    const data = (respuesta as { data?: unknown }).data;
+    return Array.isArray(data) ? (data as T[]) : [];
+  }
+  return [];
+};
 
 export default function AsistenciasPage() {
   const { user } = useAuth();
@@ -155,7 +160,7 @@ export default function AsistenciasPage() {
     };
 
     cargarCatalogos();
-  }, [user]);
+  }, [user, handleError]);
 
   // Evita consultar al servidor en cada tecla.
   useEffect(() => {
@@ -165,7 +170,7 @@ export default function AsistenciasPage() {
     }, 350);
 
     return () => clearTimeout(temporizador);
-  }, [busqueda]);
+  }, [busqueda, setCurrentPage]);
 
   const filtrosApi = useMemo(() => {
     const resultado: Record<string, string | number | boolean> = {};
@@ -189,7 +194,7 @@ export default function AsistenciasPage() {
     busquedaAplicada,
   ]);
 
-  const cargarAsistencias = async () => {
+  const cargarAsistencias = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -217,11 +222,18 @@ export default function AsistenciasPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [
+    user,
+    currentPage,
+    perPage,
+    filtrosApi,
+    setPaginationData,
+    handleError,
+  ]);
 
   useEffect(() => {
-    cargarAsistencias();
-  }, [user, currentPage, perPage, filtrosApi]);
+    void cargarAsistencias();
+  }, [cargarAsistencias]);
 
   const opcionesGrado = useMemo(
     () =>
@@ -301,7 +313,7 @@ export default function AsistenciasPage() {
     };
 
     cargarEstudiantes();
-  }, [isModalOpen, seccionModal, editingItem]);
+  }, [isModalOpen, seccionModal, editingItem, handleError]);
 
   const opcionesEstudiante = useMemo(
     () =>
@@ -471,7 +483,7 @@ export default function AsistenciasPage() {
         observaciones: "",
       });
       cargarAsistencias();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al guardar la asistencia");
     } finally {
       setGuardando(false);
@@ -515,9 +527,11 @@ export default function AsistenciasPage() {
       );
       cerrarJustificacion();
       cargarAsistencias();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorJustificacion(
-        err?.message || "No se pudo guardar la justificación.",
+        err instanceof Error
+          ? err.message
+          : "No se pudo guardar la justificación.",
       );
     } finally {
       setGuardandoJustificacion(false);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useCallback, useState, useEffect, useMemo } from "react";
 import { prestamoLibroService, libroService } from "@/src/lib/services";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
@@ -16,9 +16,14 @@ import { usePagination } from "@/src/hooks/usePagination";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useAutoRefresh } from "@/src/hooks/useAutoRefresh";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 import { useAuth } from "@/src/features/auth";
 import { useRouter } from "next/navigation";
+import {
+  EjemplarLibroBiblioteca,
+  EstudiantePrestamoDisponible,
+  LibroBiblioteca,
+  PrestamoBiblioteca,
+} from "@/src/types/models";
 
 const prestamoEstaAtrasado = (prestamo: Prestamo): boolean => {
   if (prestamo.estado !== "aprobado" || prestamo.devuelto) return false;
@@ -31,36 +36,8 @@ const prestamoEstaAtrasado = (prestamo: Prestamo): boolean => {
   return new Date() > fechaLimite;
 };
 
-interface Prestamo {
-  id: number;
-  libro_id: number;
-  ejemplar_id?: number | null;
-  ejemplar?: { id: number; codigo: string; estado: string } | null;
-  user_id: number;
-  fecha_prestamo: string;
-  fecha_devolucion: string | null;
-  devuelto: boolean;
-  estado: "pendiente" | "aprobado" | "rechazado" | "devuelto";
-  estudiante?: { nombre_completo: string };
-  libro?: {
-    id: number;
-    titulo: string;
-    autor: string;
-  };
-  usuario?: {
-    id: number;
-    name: string;
-    email: string;
-  };
-}
-
-interface Libro {
-  id: number;
-  titulo: string;
-  autor: string;
-  disponible: boolean;
-  cantidad_disponible: number;
-}
+type Prestamo = PrestamoBiblioteca;
+type Libro = LibroBiblioteca;
 
 export default function PrestamosPage() {
   const { user } = useAuth();
@@ -92,10 +69,12 @@ export default function PrestamosPage() {
     prestamos_vencidos: 0,
   });
   const [librosDisponibles, setLibrosDisponibles] = useState<Libro[]>([]);
-  const [ejemplaresDisponibles, setEjemplaresDisponibles] = useState<any[]>([]);
-  const [estudiantesDisponibles, setEstudiantesDisponibles] = useState<any[]>(
-    [],
-  );
+  const [ejemplaresDisponibles, setEjemplaresDisponibles] = useState<
+    EjemplarLibroBiblioteca[]
+  >([]);
+  const [estudiantesDisponibles, setEstudiantesDisponibles] = useState<
+    EstudiantePrestamoDisponible[]
+  >([]);
   const [busquedaEstudiante, setBusquedaEstudiante] = useState("");
   const [loading, setLoading] = useState(true);
   const [formData, setFormData] = useState({
@@ -103,19 +82,6 @@ export default function PrestamosPage() {
     ejemplar_id: "",
     user_id: "",
     fecha_devolucion: "",
-  });
-
-  useEffect(() => {
-    // Solo cargar datos si el usuario tiene permisos
-    if (!user || !["admin", "bibliotecario"].includes(user.role)) {
-      return;
-    }
-    loadData();
-  }, [currentPage, perPage, user]);
-
-  useAutoRefresh(() => loadData(true), {
-    intervaloMs: 60000,
-    activo: Boolean(user && ["admin", "bibliotecario"].includes(user.role)),
   });
 
   useEffect(() => {
@@ -137,7 +103,7 @@ export default function PrestamosPage() {
     );
 
     return () => clearTimeout(temporizador);
-  }, [showModal, busquedaEstudiante]);
+  }, [showModal, busquedaEstudiante, handleError]);
 
   useEffect(() => {
     if (!showModal) return;
@@ -160,7 +126,7 @@ export default function PrestamosPage() {
     };
 
     cargarLibrosDisponibles();
-  }, [showModal]);
+  }, [showModal, handleError]);
 
   const opcionesEstudiantes = useMemo(
     () =>
@@ -206,7 +172,7 @@ export default function PrestamosPage() {
     };
 
     cargarEjemplares();
-  }, [formData.libro_id]);
+  }, [formData.libro_id, handleError]);
 
   const opcionesEjemplares = useMemo(
     () =>
@@ -218,28 +184,27 @@ export default function PrestamosPage() {
     [ejemplaresDisponibles],
   );
 
-  const loadData = async (silencioso = false) => {
+  const loadData = useCallback(async (silencioso = false) => {
     try {
       if (!silencioso) {
         setLoading(true);
       }
-      const [prestamosData, resumenData] = (await Promise.all([
+      const [prestamosData, resumenData] = await Promise.all([
         prestamoLibroService.getAll({ page: currentPage, per_page: perPage }),
         prestamoLibroService.reportes(),
-      ])) as any[];
+      ]);
 
       if (
-        prestamosData &&
-        typeof prestamosData === "object" &&
+        !Array.isArray(prestamosData) &&
         "data" in prestamosData &&
-        "current_page" in prestamosData &&
-        "total" in prestamosData &&
-        "last_page" in prestamosData
+        prestamosData.current_page !== undefined &&
+        prestamosData.total !== undefined &&
+        prestamosData.last_page !== undefined
       ) {
-        setPrestamos(prestamosData.data as Prestamo[]);
+        setPrestamos(prestamosData.data);
         setPaginationData({
-          total: (prestamosData.total as number) || 0,
-          lastPage: (prestamosData.last_page as number) || 1,
+          total: prestamosData.total || 0,
+          lastPage: prestamosData.last_page || 1,
         });
       } else {
         const prestamosArray = Array.isArray(prestamosData)
@@ -249,7 +214,7 @@ export default function PrestamosPage() {
       }
 
       setResumen(resumenData);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (!silencioso) {
         handleError(err, "Error al cargar los datos");
       }
@@ -258,7 +223,19 @@ export default function PrestamosPage() {
         setLoading(false);
       }
     }
-  };
+  }, [currentPage, perPage, setPaginationData, handleError]);
+
+  useEffect(() => {
+    if (!user || !["admin", "bibliotecario"].includes(user.role)) {
+      return;
+    }
+    void loadData();
+  }, [currentPage, perPage, user, loadData]);
+
+  useAutoRefresh(() => loadData(true), {
+    intervaloMs: 60000,
+    activo: Boolean(user && ["admin", "bibliotecario"].includes(user.role)),
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,7 +254,7 @@ export default function PrestamosPage() {
       closeModal();
       resetForm();
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al registrar el préstamo");
     }
   };
@@ -289,7 +266,7 @@ export default function PrestamosPage() {
       await prestamoLibroService.devolver(id);
       setSuccess("Libro devuelto exitosamente");
       loadData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al devolver el libro");
     }
   };

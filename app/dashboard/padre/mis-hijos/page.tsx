@@ -3,26 +3,12 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/src/components/ui";
 import { padrePortalService } from "@/src/lib/services";
+import { PortalHijo } from "@/src/types/models";
 import Link from "next/link";
-
-interface Estudiante {
-  id: number;
-  nombre: string;
-  apellido: string;
-  codigo: string;
-  email: string;
-  seccion: {
-    nombre: string;
-    grado: {
-      nombre: string;
-      nivel: string;
-    };
-  };
-}
 
 export default function MisHijosPage() {
   const [loading, setLoading] = useState(true);
-  const [hijos, setHijos] = useState<Estudiante[]>([]);
+  const [hijos, setHijos] = useState<PortalHijo[]>([]);
 
   useEffect(() => {
     fetchHijos();
@@ -31,7 +17,7 @@ export default function MisHijosPage() {
   const fetchHijos = async () => {
     try {
       setLoading(true);
-      const response = (await padrePortalService.misHijos()) as any;
+      const response = await padrePortalService.misHijos();
       setHijos(response.hijos || []);
     } catch (error) {
       console.error("Error al cargar hijos:", error);
@@ -117,7 +103,7 @@ export default function MisHijosPage() {
                       </svg>
                       Grado:{" "}
                       <span className="font-semibold ml-1">
-                        {hijo.seccion.grado.nombre}
+                        {hijo.seccion?.grado.nombre || "Sin asignar"}
                       </span>
                     </div>
 
@@ -137,14 +123,14 @@ export default function MisHijosPage() {
                       </svg>
                       Sección:{" "}
                       <span className="font-semibold ml-1">
-                        {hijo.seccion.nombre}
+                        {hijo.seccion?.nombre || "Sin asignar"}
                       </span>
                     </div>
                   </div>
 
                   {/* Nivel académico badge */}
                   <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 mb-4">
-                    {hijo.seccion.grado.nivel}
+                    {hijo.seccion?.grado.nivel || "Sin nivel asignado"}
                   </span>
 
                   {/* Enlaces de acción */}

@@ -107,7 +107,7 @@ export default function LlamarListaPage() {
         setCargandoAsignaciones(true);
         const datos = await docentePortalService.misAsignaciones();
         setAsignaciones(datos?.asignaciones ?? []);
-      } catch (err: any) {
+      } catch (err: unknown) {
         handleError(err, "No se pudieron cargar tus cursos asignados");
       } finally {
         setCargandoAsignaciones(false);
@@ -115,7 +115,7 @@ export default function LlamarListaPage() {
     };
 
     cargarAsignaciones();
-  }, []);
+  }, [handleError]);
 
   useEffect(() => {
     if (!asignacionActiva) {
@@ -147,12 +147,12 @@ export default function LlamarListaPage() {
         const datos = await sesionClaseService.hoja(identificadorSesion);
 
         const lista: EstudianteLista[] = (datos?.estudiantes ?? []).map(
-          (estudiante: any) => ({
+          (estudiante) => ({
             ...estudiante,
             estado: ["presente", "tarde", "ausente", "justificado"].includes(
-              estudiante.estado,
+              estudiante.estado ?? "",
             )
-              ? estudiante.estado
+              ? (estudiante.estado as EstadoAsistencia)
               : estudiante.estado
                 ? "justificado"
                 : null,
@@ -179,7 +179,7 @@ export default function LlamarListaPage() {
             datos?.seccion?.nombre ||
             "",
         );
-      } catch (err: any) {
+      } catch (err: unknown) {
         handleError(err, "No se pudo cargar la lista de estudiantes");
       } finally {
         setCargandoLista(false);
@@ -187,7 +187,7 @@ export default function LlamarListaPage() {
     };
 
     cargarLista();
-  }, [asignacionActiva, fecha]);
+  }, [asignacionActiva, fecha, handleError, setError, setSuccess]);
 
   const marcar = (estudianteId: number, estado: EstadoAsistencia) => {
     setMarcas((previas) => ({ ...previas, [estudianteId]: estado }));
@@ -239,7 +239,7 @@ export default function LlamarListaPage() {
         `Asistencia guardada: ${partes.join(" y ") || `${estudiantes.length} registros`}.`,
       );
       setYaRegistrada(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "No se pudo guardar la asistencia");
     } finally {
       setGuardando(false);

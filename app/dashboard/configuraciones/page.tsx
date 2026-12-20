@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/src/components/ui/Card";
 import { Button } from "@/src/components/ui/Button";
 import { configuracionService } from "@/src/lib/services";
-import { useTheme } from "@/src/contexts/ThemeContext";
+import { useTheme, type FontSize } from "@/src/contexts/ThemeContext";
 import { useAuth } from "@/src/features/auth";
 import { UserRole } from "@/src/types";
 
@@ -17,6 +17,16 @@ interface Configuracion {
   categoria: string;
 }
 
+interface InfoSistema {
+  php_version: string;
+  laravel_version: string;
+  database: string;
+  cache_driver: string;
+  timezone: string;
+}
+
+type ValorConfiguracion = string | number | boolean;
+
 export default function ConfiguracionesPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === UserRole.ADMIN;
@@ -27,8 +37,10 @@ export default function ConfiguracionesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [cambios, setCambios] = useState<Record<string, any>>({});
-  const [infoSistema, setInfoSistema] = useState<any>(null);
+  const [cambios, setCambios] = useState<Record<string, ValorConfiguracion>>(
+    {},
+  );
+  const [infoSistema, setInfoSistema] = useState<InfoSistema | null>(null);
   const [cacheLimpiando, setCacheLimpiando] = useState(false);
 
   useEffect(() => {
@@ -78,20 +90,23 @@ export default function ConfiguracionesPage() {
     return true;
   };
 
-  const handleCambio = (clave: string, valor: any, tipo: string) => {
-    let valorConvertido = valor;
+  const handleCambio = (
+    clave: string,
+    valor: ValorConfiguracion,
+    tipo: string,
+  ) => {
+    let valorConvertido: ValorConfiguracion = valor;
 
     if (tipo === "boolean") {
       valorConvertido = valor === "true" || valor === true;
     } else if (tipo === "integer") {
-      valorConvertido = parseInt(valor);
-      if (Number.isNaN(valorConvertido)) {
-        valorConvertido = 0;
-      }
+      const numero = parseInt(String(valor), 10);
+      valorConvertido = Number.isNaN(numero) ? 0 : numero;
     }
 
     if (
       clave === "seguridad_intentos_login" &&
+      typeof valorConvertido === "number" &&
       (valorConvertido < 1 || valorConvertido > 20)
     ) {
       setError("El máximo de intentos de login debe estar entre 1 y 20.");
@@ -100,7 +115,7 @@ export default function ConfiguracionesPage() {
 
     if (
       tipo === "boolean" &&
-      !confirmarCambioPeligroso(clave, valorConvertido)
+      !confirmarCambioPeligroso(clave, Boolean(valorConvertido))
     ) {
       return;
     }
@@ -200,7 +215,7 @@ export default function ConfiguracionesPage() {
           type="number"
           min={config.clave === "seguridad_intentos_login" ? 1 : 0}
           max={config.clave === "seguridad_intentos_login" ? 20 : undefined}
-          value={valorActual}
+          value={typeof valorActual === "boolean" ? "" : valorActual}
           onChange={(e) =>
             handleCambio(config.clave, e.target.value, config.tipo)
           }
@@ -212,7 +227,7 @@ export default function ConfiguracionesPage() {
     return (
       <input
         type="text"
-        value={valorActual}
+        value={typeof valorActual === "boolean" ? "" : valorActual}
         onChange={(e) =>
           handleCambio(config.clave, e.target.value, config.tipo)
         }
@@ -298,7 +313,7 @@ export default function ConfiguracionesPage() {
             </label>
             <select
               value={fontSize}
-              onChange={(e) => setFontSize(e.target.value as any)}
+              onChange={(e) => setFontSize(e.target.value as FontSize)}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
               <option value="small">Pequeño</option>
@@ -413,7 +428,7 @@ export default function ConfiguracionesPage() {
                           <div className="relative">
                             <input
                               type="checkbox"
-                              checked={modoMantenimientoActivo}
+                              checked={Boolean(modoMantenimientoActivo)}
                               onChange={(e) =>
                                 handleCambio(
                                   config.clave,
@@ -453,11 +468,11 @@ export default function ConfiguracionesPage() {
                           .map((mensajeConfig) => (
                             <textarea
                               key={mensajeConfig.id}
-                              value={
+                              value={String(
                                 cambios[mensajeConfig.clave] !== undefined
                                   ? cambios[mensajeConfig.clave]
-                                  : mensajeConfig.valor
-                              }
+                                  : mensajeConfig.valor,
+                              )}
                               onChange={(e) =>
                                 handleCambio(
                                   mensajeConfig.clave,

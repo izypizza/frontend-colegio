@@ -30,8 +30,12 @@ export function useRestablecerPassword() {
       });
 
       return true;
-    } catch (err: any) {
-      setError(err?.message || "No se pudo restablecer la contraseña.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo restablecer la contraseña.",
+      );
       return false;
     } finally {
       setCargando(false);

@@ -3,7 +3,6 @@
 import { Alert, Button, Card } from "@/src/components/ui";
 import { apiClient } from "@/src/lib/api-client";
 import { useEffect, useState } from "react";
-import { useAuth } from "@/src/features/auth";
 
 interface Libro {
   id: number;
@@ -35,7 +34,6 @@ interface Prestamo {
 }
 
 export default function BibliotecaEstudiantePage() {
-  const { user } = useAuth();
   const [libros, setLibros] = useState<Libro[]>([]);
   const [misPrestamos, setMisPrestamos] = useState<Prestamo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,11 +94,15 @@ export default function BibliotecaEstudiantePage() {
         "Solicitud enviada. Espera la aprobación del bibliotecario antes de recoger el libro.",
       );
       fetchData(); // Recargar datos
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[Biblioteca] Error al solicitar préstamo:", err);
+      const apiErr = err as {
+        response?: { data?: { message?: string } };
+        message?: string;
+      };
       const errorMessage =
-        err?.response?.data?.message ||
-        err?.message ||
+        apiErr?.response?.data?.message ||
+        apiErr?.message ||
         "Error al solicitar el préstamo. Contacta con la biblioteca.";
       setError(errorMessage);
     }
@@ -222,7 +224,7 @@ export default function BibliotecaEstudiantePage() {
             className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="">Todas las categorías</option>
-            {categorias.map((cat: any) => (
+            {categorias.map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.nombre}
               </option>

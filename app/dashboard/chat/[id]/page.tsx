@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { Card } from "@/src/components/ui/Card";
 import { Button } from "@/src/components/ui/Button";
-import { Input } from "@/src/components/ui/Input";
 import { chatService } from "@/src/lib/services";
-import { ChatMensaje } from "@/src/types/models";
+import { ChatMensajeConUsuario } from "@/src/types/models";
 import { useAuth } from "@/src/features/auth";
 import { useParams } from "next/navigation";
 
@@ -13,7 +12,7 @@ export default function ChatMensajesPage() {
   const params = useParams();
   const conversacionId = Number(params.id);
   const { user } = useAuth();
-  const [mensajes, setMensajes] = useState<ChatMensaje[]>([]);
+  const [mensajes, setMensajes] = useState<ChatMensajeConUsuario[]>([]);
   const [loading, setLoading] = useState(true);
   const [mensaje, setMensaje] = useState("");
   const [sending, setSending] = useState(false);
@@ -21,6 +20,89 @@ export default function ChatMensajesPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const contenedorMensajesRef = useRef<HTMLDivElement>(null);
   const ultimoIdRef = useRef(0);
+
+  const scrollToBottom = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+
+  const estaCercaDelFinal = useCallback(() => {
+    const contenedor = contenedorMensajesRef.current;
+    if (!contenedor) return true;
+
+    const distanciaAlFinal =
+      contenedor.scrollHeight - contenedor.scrollTop - contenedor.clientHeight;
+
+    return distanciaAlFinal < 120;
+  }, []);
+
+  const fetchMensajes = useCallback(async () => {
+    try {
+      setLoading(true);
+      const response = await chatService.getMensajes(conversacionId);
+      const lista = response.data ?? [];
+
+      setMensajes(lista);
+      ultimoIdRef.current = lista.reduce(
+        (maximo, item) => Math.max(maximo, item.id),
+        0,
+      );
+
+      // Detectar el otro participante (el primer mensaje que no sea del usuario actual)
+      if (lista.length > 0) {
+        const otroMensaje = lista.find(
+          (m) => String(m.user_id) !== String(user?.id),
+        );
+        const nombreParticipante = otroMensaje?.user?.name;
+        if (nombreParticipante) {
+          setOtroParticipante((actual) => actual || nombreParticipante);
+        }
+      }
+
+      window.setTimeout(scrollToBottom, 60);
+    } catch (error) {
+      console.error("Error al cargar mensajes:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [conversacionId, user?.id, scrollToBottom]);
+
+  const consultarNuevos = useCallback(async () => {
+    if (document.visibilityState !== "visible") return;
+
+    try {
+      const response = await chatService.getMensajes(
+        conversacionId,
+        ultimoIdRef.current,
+      );
+
+      const nuevos = response.data ?? [];
+      if (nuevos.length === 0) return;
+
+      const debeBajar = estaCercaDelFinal();
+
+      setMensajes((previos) => [...previos, ...nuevos]);
+      ultimoIdRef.current = nuevos.reduce(
+        (maximo, item) => Math.max(maximo, item.id),
+        ultimoIdRef.current,
+      );
+
+      if (nuevos.length > 0) {
+        const otroMensaje = nuevos.find(
+          (m) => String(m.user_id) !== String(user?.id),
+        );
+        const nombreParticipante = otroMensaje?.user?.name;
+        if (nombreParticipante) {
+          setOtroParticipante((actual) => actual || nombreParticipante);
+        }
+      }
+
+      if (debeBajar) {
+        window.setTimeout(scrollToBottom, 60);
+      }
+    } catch (error) {
+      console.error("Error al consultar mensajes nuevos:", error);
+    }
+  }, [conversacionId, user?.id, estaCercaDelFinal, scrollToBottom]);
 
   useEffect(() => {
     let activo = true;
@@ -32,96 +114,13 @@ export default function ChatMensajesPage() {
       intervalo = window.setInterval(consultarNuevos, 4000);
     };
 
-    iniciar();
+    void iniciar();
 
     return () => {
       activo = false;
       if (intervalo) window.clearInterval(intervalo);
     };
-  }, [conversacionId]);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const estaCercaDelFinal = () => {
-    const contenedor = contenedorMensajesRef.current;
-    if (!contenedor) return true;
-
-    const distanciaAlFinal =
-      contenedor.scrollHeight - contenedor.scrollTop - contenedor.clientHeight;
-
-    return distanciaAlFinal < 120;
-  };
-
-  const fetchMensajes = async () => {
-    try {
-      setLoading(true);
-      const response = (await chatService.getMensajes(conversacionId)) as {
-        data: any[];
-      };
-      const lista = response.data ?? [];
-
-      setMensajes(lista);
-      ultimoIdRef.current = lista.reduce(
-        (maximo: number, item: any) => Math.max(maximo, item.id),
-        0,
-      );
-
-      // Detectar el otro participante (el primer mensaje que no sea del usuario actual)
-      if (lista.length > 0 && !otroParticipante) {
-        const otroMensaje = lista.find(
-          (m: any) => String(m.user_id) !== String(user?.id),
-        );
-        if (otroMensaje?.user?.name) {
-          setOtroParticipante(otroMensaje.user.name);
-        }
-      }
-
-      window.setTimeout(scrollToBottom, 60);
-    } catch (error) {
-      console.error("Error al cargar mensajes:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const consultarNuevos = async () => {
-    if (document.visibilityState !== "visible") return;
-
-    try {
-      const response = (await chatService.getMensajes(
-        conversacionId,
-        ultimoIdRef.current,
-      )) as { data: any[] };
-
-      const nuevos = response.data ?? [];
-      if (nuevos.length === 0) return;
-
-      const debeBajar = estaCercaDelFinal();
-
-      setMensajes((previos) => [...previos, ...nuevos]);
-      ultimoIdRef.current = nuevos.reduce(
-        (maximo: number, item: any) => Math.max(maximo, item.id),
-        ultimoIdRef.current,
-      );
-
-      if (!otroParticipante) {
-        const otroMensaje = nuevos.find(
-          (m: any) => String(m.user_id) !== String(user?.id),
-        );
-        if (otroMensaje?.user?.name) {
-          setOtroParticipante(otroMensaje.user.name);
-        }
-      }
-
-      if (debeBajar) {
-        window.setTimeout(scrollToBottom, 60);
-      }
-    } catch (error) {
-      console.error("Error al consultar mensajes nuevos:", error);
-    }
-  };
+  }, [conversacionId, fetchMensajes, consultarNuevos]);
 
   const enviarMensaje = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -252,7 +251,7 @@ export default function ChatMensajesPage() {
                 ROL_INFO[rolDelOtroParticipante()]?.avatarClass ||
                 getAvatarColor(
                   mensajes.find(
-                    (m: any) => String(m.user_id) !== String(user?.id),
+                    (m) => String(m.user_id) !== String(user?.id),
                   )?.user_id || 0,
                 )
               }`}
@@ -323,7 +322,7 @@ export default function ChatMensajesPage() {
               </p>
             </div>
           ) : (
-            mensajes.map((msg: any, index: number) => {
+            mensajes.map((msg, index) => {
               const isMine = String(msg.user_id) === String(user?.id);
               const showAvatar =
                 index === 0 || mensajes[index - 1]?.user_id !== msg.user_id;

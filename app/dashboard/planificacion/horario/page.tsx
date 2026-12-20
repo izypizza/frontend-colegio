@@ -28,7 +28,6 @@ import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 
 const BLOQUES_RAPIDOS = FRANJAS_ACADEMICAS.filter(
   (franja) => franja.tipo === "clase",
@@ -74,7 +73,7 @@ export default function HorariosPage() {
   const { isOpen, editingItem, openCreate, openEdit, close } =
     useModalState<Horario>();
 
-  const cargarCatalogos = async () => {
+  const cargarCatalogos = useCallback(async () => {
     if (!esGestor) {
       setCargandoCatalogos(false);
       return;
@@ -103,7 +102,7 @@ export default function HorariosPage() {
     } finally {
       setCargandoCatalogos(false);
     }
-  };
+  }, [esGestor, handleError]);
 
   const cargarHorarios = useCallback(
     async (seccionId: string) => {
@@ -142,7 +141,7 @@ export default function HorariosPage() {
     if (!user) return;
 
     cargarCatalogos();
-  }, [user, esGestor]);
+  }, [user, cargarCatalogos]);
 
   useEffect(() => {
     if (esGestor && !seccionSeleccionada) {

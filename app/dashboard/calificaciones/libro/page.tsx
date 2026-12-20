@@ -13,27 +13,66 @@ import {
   periodoService,
   seccionService,
 } from "@/src/lib/services";
+import { LibroNotasCurso } from "@/src/types/models";
 import { useEffect, useMemo, useState } from "react";
 
-const listaDe = (respuesta: any): any[] =>
-  Array.isArray(respuesta) ? respuesta : respuesta?.data || [];
+interface PeriodoLibro {
+  id: number;
+  nombre: string;
+  anio?: number;
+  estado?: string;
+}
+
+interface SeccionLibro {
+  id: number;
+  nombre: string;
+  ciclo?: string | null;
+  grado?: { nombre?: string };
+}
+
+interface MateriaLibro {
+  id: number;
+  nombre: string;
+}
+
+interface AsignacionLibro {
+  materia_id: number;
+  seccion_id: number;
+  periodo_academico_id: number;
+  periodo_academico?: PeriodoLibro;
+  seccion?: SeccionLibro;
+  materia?: MateriaLibro;
+}
+
+const listaDe = <T,>(respuesta: unknown): T[] => {
+  if (Array.isArray(respuesta)) return respuesta as T[];
+  if (
+    respuesta &&
+    typeof respuesta === "object" &&
+    "data" in respuesta &&
+    Array.isArray(respuesta.data)
+  ) {
+    return respuesta.data as T[];
+  }
+  return [];
+};
 
 export default function LibroDeNotasPage() {
   const { user } = useAuth();
   const esDocente = user?.role === UserRole.DOCENTE;
   const { error, setError, handleError } = useErrorHandler();
 
-  const [periodos, setPeriodos] = useState<any[]>([]);
-  const [secciones, setSecciones] = useState<any[]>([]);
-  const [materias, setMaterias] = useState<any[]>([]);
-  const [asignaciones, setAsignaciones] = useState<any[]>([]);
+  const [periodos, setPeriodos] = useState<PeriodoLibro[]>([]);
+  const [secciones, setSecciones] = useState<SeccionLibro[]>([]);
+  const [materias, setMaterias] = useState<MateriaLibro[]>([]);
+  const [asignaciones, setAsignaciones] = useState<AsignacionLibro[]>([]);
 
   const [periodoId, setPeriodoId] = useState("");
   const [gradoNombre, setGradoNombre] = useState("");
   const [seccionId, setSeccionId] = useState("");
   const [materiaId, setMateriaId] = useState("");
 
-  const [libro, setLibro] = useState<any>(null);
+  const [libro, setLibro] = useState<LibroNotasCurso | null>(null);
   const [cargando, setCargando] = useState(true);
   const [consultando, setConsultando] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -56,11 +95,12 @@ export default function LibroDeNotasPage() {
         if (esDocente) {
           const respuestaAsignaciones =
             await docentePortalService.misAsignaciones();
-          const listaAsignaciones = respuestaAsignaciones.asignaciones || [];
+          const listaAsignaciones: AsignacionLibro[] =
+            respuestaAsignaciones.asignaciones || [];
           setAsignaciones(listaAsignaciones);
 
-          const periodosPropios = new Map<number, any>();
-          listaAsignaciones.forEach((asignacion: any) => {
+          const periodosPropios = new Map<number, PeriodoLibro>();
+          listaAsignaciones.forEach((asignacion) => {
             if (asignacion.periodo_academico) {
               periodosPropios.set(
                 asignacion.periodo_academico.id,
@@ -73,7 +113,7 @@ export default function LibroDeNotasPage() {
           setPeriodos(listaPeriodos);
 
           const activo =
-            listaPeriodos.find((periodo: any) => periodo.estado === "activo") ||
+            listaPeriodos.find((periodo) => periodo.estado === "activo") ||
             listaPeriodos[0];
 
           if (activo) setPeriodoId(String(activo.id));
@@ -91,10 +131,10 @@ export default function LibroDeNotasPage() {
             materiaService.getAll({ all: true }),
           ]);
 
-        const listaPeriodos = listaDe(respuestaPeriodos);
+        const listaPeriodos = listaDe<PeriodoLibro>(respuestaPeriodos);
         setPeriodos(listaPeriodos);
-        setSecciones(listaDe(respuestaSecciones));
-        setMaterias(listaDe(respuestaMaterias));
+        setSecciones(listaDe<SeccionLibro>(respuestaSecciones));
+        setMaterias(listaDe<MateriaLibro>(respuestaMaterias));
 
         const activo =
           listaPeriodos.find((periodo) => periodo.estado === "activo") ||
@@ -109,14 +149,14 @@ export default function LibroDeNotasPage() {
     };
 
     cargar();
-  }, [user, esDocente]);
+  }, [user, esDocente, handleError]);
 
   const seccionesDisponibles = useMemo(() => {
     if (!esDocente) return secciones;
 
-    const mapa = new Map<number, any>();
+    const mapa = new Map<number, SeccionLibro>();
 
-    asignaciones.forEach((asignacion: any) => {
+    asignaciones.forEach((asignacion) => {
       if (
         !periodoId ||
         String(asignacion.periodo_academico_id) !== periodoId ||
@@ -136,9 +176,9 @@ export default function LibroDeNotasPage() {
   const materiasDisponibles = useMemo(() => {
     if (!esDocente) return materias;
 
-    const mapa = new Map<number, any>();
+    const mapa = new Map<number, MateriaLibro>();
 
-    asignaciones.forEach((asignacion: any) => {
+    asignaciones.forEach((asignacion) => {
       if (!periodoId || String(asignacion.periodo_academico_id) !== periodoId) {
         return;
       }
@@ -180,7 +220,7 @@ export default function LibroDeNotasPage() {
     if (
       esDocente &&
       !asignaciones.some(
-        (asignacion: any) =>
+        (asignacion) =>
           String(asignacion.seccion_id) === seccionId &&
           String(asignacion.materia_id) === materiaId &&
           String(asignacion.periodo_academico_id) === periodoId,
@@ -205,8 +245,8 @@ export default function LibroDeNotasPage() {
       const mapaValores: Record<string, string> = {};
       const mapaConclusiones: Record<string, string> = {};
 
-      (respuesta.estudiantes || []).forEach((estudiante: any) => {
-        estudiante.niveles.forEach((nivel: any) => {
+      respuesta.estudiantes.forEach((estudiante) => {
+        estudiante.niveles.forEach((nivel) => {
           const clave = claveCelda(estudiante.id, nivel.competencia_id);
           mapaValores[clave] = nivel.nivel || "";
           mapaConclusiones[clave] = nivel.conclusion_descriptiva || "";
@@ -227,11 +267,16 @@ export default function LibroDeNotasPage() {
   const guardar = async () => {
     if (!libro || !periodoId || guardando) return;
 
-    const registros: any[] = [];
+    const registros: Array<{
+      estudiante_id: number;
+      competencia_id: number;
+      nivel: string;
+      conclusion_descriptiva: string | null;
+    }> = [];
     const faltantes: string[] = [];
 
-    libro.estudiantes.forEach((estudiante: any) => {
-      estudiante.niveles.forEach((nivel: any) => {
+    libro.estudiantes.forEach((estudiante) => {
+      estudiante.niveles.forEach((nivel) => {
         const clave = claveCelda(estudiante.id, nivel.competencia_id);
         const valor = valores[clave] || "";
 
@@ -426,7 +471,7 @@ export default function LibroDeNotasPage() {
                       >
                         Estudiante
                       </th>
-                      {libro.competencias.map((competencia: any) => (
+                      {libro.competencias.map((competencia) => (
                         <th
                           key={competencia.id}
                           scope="col"
@@ -441,7 +486,7 @@ export default function LibroDeNotasPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {libro.estudiantes.map((estudiante: any) => (
+                    {libro.estudiantes.map((estudiante) => (
                       <tr
                         key={estudiante.id}
                         className="border-t border-gray-100"
@@ -455,7 +500,7 @@ export default function LibroDeNotasPage() {
                             {estudiante.dni ? ` · DNI ${estudiante.dni}` : ""}
                           </div>
                         </td>
-                        {estudiante.niveles.map((nivel: any) => {
+                        {estudiante.niveles.map((nivel) => {
                           const clave = claveCelda(
                             estudiante.id,
                             nivel.competencia_id,

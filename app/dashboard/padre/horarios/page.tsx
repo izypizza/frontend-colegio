@@ -10,26 +10,20 @@ import { PermissionGuard } from "@/src/components/auth";
 import { UserRole } from "@/src/types";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { padrePortalService } from "@/src/lib/services";
+import {
+  BloqueHorarioPortalHijo,
+  HorarioPortalHijo,
+  PortalHijo,
+} from "@/src/types/models";
 import { useEffect, useMemo, useState } from "react";
-
-interface Hijo {
-  id: number;
-  nombre: string;
-  apellido: string;
-  seccion: {
-    id: number;
-    nombre: string;
-    grado: { id: number; nombre: string; nivel: string };
-  } | null;
-}
 
 export default function HorarioHijosPage() {
   const { error, handleError } = useErrorHandler();
 
-  const [hijos, setHijos] = useState<Hijo[]>([]);
+  const [hijos, setHijos] = useState<PortalHijo[]>([]);
   const [hijoId, setHijoId] = useState("");
-  const [hijo, setHijo] = useState<any>(null);
-  const [bloques, setBloques] = useState<any[]>([]);
+  const [hijo, setHijo] = useState<HorarioPortalHijo | null>(null);
+  const [bloques, setBloques] = useState<BloqueHorarioPortalHijo[]>([]);
   const [cargando, setCargando] = useState(true);
   const [cargandoHorario, setCargandoHorario] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -39,7 +33,7 @@ export default function HorarioHijosPage() {
       try {
         setCargando(true);
         const respuesta = await padrePortalService.misHijos();
-        const lista: Hijo[] = respuesta.hijos || [];
+        const lista = respuesta.hijos;
         setHijos(lista);
 
         if (lista.length > 0) {
@@ -53,7 +47,7 @@ export default function HorarioHijosPage() {
     };
 
     cargarHijos();
-  }, []);
+  }, [handleError]);
 
   useEffect(() => {
     if (!hijoId) {
@@ -84,7 +78,7 @@ export default function HorarioHijosPage() {
     };
 
     cargarHorario();
-  }, [hijoId]);
+  }, [hijoId, handleError]);
 
   const opcionesHijos = useMemo(
     () =>

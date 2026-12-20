@@ -15,13 +15,12 @@ import {
   userManagementService,
 } from "@/src/lib/services";
 import { Estudiante, Seccion } from "@/src/types/models";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { usePagination } from "@/src/hooks/usePagination";
 import { useFilteredData } from "@/src/hooks/useFilteredData";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 import { usePermissions } from "@/src/hooks/usePermissions";
 
 export default function EstudiantesPage() {
@@ -49,6 +48,7 @@ export default function EstudiantesPage() {
   const { isOpen, editingItem, openCreate, openEdit, close } =
     useModalState<Estudiante>();
   const pagination = usePagination();
+  const { currentPage, perPage, updatePagination } = pagination;
   const {
     filteredData: estudiantesFiltrados,
     searchTerm,
@@ -63,17 +63,12 @@ export default function EstudiantesPage() {
     );
   });
 
-  useEffect(() => {
-    fetchData();
-  }, [pagination.currentPage, pagination.perPage]);
-
-  const fetchData = async (options?: { page?: number; perPage?: number }) => {
+  const fetchData = useCallback(
+    async (options?: { page?: number; perPage?: number }) => {
     try {
       setLoading(true);
-      const startTime = performance.now();
-
-      const pageToFetch = options?.page ?? pagination.currentPage;
-      const perPageToFetch = options?.perPage ?? pagination.perPage;
+      const pageToFetch = options?.page ?? currentPage;
+      const perPageToFetch = options?.perPage ?? perPage;
 
       const [estudiantesData, seccionesData] = await Promise.all([
         estudianteService.getAll({
@@ -92,7 +87,7 @@ export default function EstudiantesPage() {
         "per_page" in estudiantesData
       ) {
         setEstudiantes(estudiantesData.data);
-        pagination.updatePagination({
+        updatePagination({
           currentPage: estudiantesData.current_page,
           lastPage: estudiantesData.last_page || 1,
           total: estudiantesData.total || 0,
@@ -114,7 +109,18 @@ export default function EstudiantesPage() {
     } finally {
       setLoading(false);
     }
-  };
+    },
+    [
+      currentPage,
+      perPage,
+      updatePagination,
+      handleError,
+    ],
+  );
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   const handleCreate = () => {
     setFormData({

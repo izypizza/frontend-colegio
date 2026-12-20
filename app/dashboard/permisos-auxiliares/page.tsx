@@ -5,7 +5,6 @@ import { apiClient } from "@/src/lib/api-client";
 import { useEffect, useState } from "react";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 
 interface User {
   id: number;
@@ -59,7 +58,7 @@ export default function PermisosAuxiliaresPage() {
       setPermisos(permisosData as AuxiliarPermiso[]);
       const usersResponse = usersData as { auxiliares?: User[] };
       setAuxiliares(usersResponse.auxiliares || []);
-    } catch (err) {
+    } catch {
       setError("Error al cargar los permisos");
     } finally {
       setLoading(false);
@@ -107,7 +106,7 @@ export default function PermisosAuxiliaresPage() {
       await apiClient.delete(`/auxiliar-permisos/${userId}`);
       setSuccess("Permisos desactivados correctamente");
       fetchData();
-    } catch (err) {
+    } catch {
       setError("Error al desactivar los permisos");
     }
   };

@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { Alert, Button, Card, Input, Modal, Table } from "@/src/components/ui";
 import { apiClient } from "@/src/lib/api-client";
 import {
-  ELECCION_ESTADOS,
   ELECCION_ESTADO_LABELS,
 } from "@/src/config/constants";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
@@ -32,6 +31,21 @@ interface Eleccion {
   candidatos?: Candidato[];
 }
 
+const aFechaLocal = (fecha: Date): string => {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+};
+
+const aDatetimeLocal = (valor: string | Date): string => {
+  const fecha = valor instanceof Date ? valor : new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return "";
+  const horas = String(fecha.getHours()).padStart(2, "0");
+  const minutos = String(fecha.getMinutes()).padStart(2, "0");
+  return `${aFechaLocal(fecha)}T${horas}:${minutos}`;
+};
+
 export default function EleccionesAdminPage() {
   const { error, success, setError, setSuccess, handleError } =
     useErrorHandler();
@@ -51,21 +65,21 @@ export default function EleccionesAdminPage() {
     fecha_cierre: "",
   });
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const data = await apiClient.get("/elecciones");
       setElecciones(Array.isArray(data) ? data : []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al cargar las elecciones");
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleError]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   const handleCreate = () => {
     setEditingItem(null);
@@ -77,9 +91,9 @@ export default function EleccionesAdminPage() {
 
     setFormData({
       titulo: "",
-      fecha: now.toISOString().split("T")[0],
-      fecha_inicio: tomorrow.toISOString().slice(0, 16),
-      fecha_cierre: weekLater.toISOString().slice(0, 16),
+      fecha: aFechaLocal(now),
+      fecha_inicio: aDatetimeLocal(tomorrow),
+      fecha_cierre: aDatetimeLocal(weekLater),
     });
     openModal();
   };
@@ -89,8 +103,8 @@ export default function EleccionesAdminPage() {
     setFormData({
       titulo: item.titulo,
       fecha: item.fecha.split("T")[0],
-      fecha_inicio: new Date(item.fecha_inicio).toISOString().slice(0, 16),
-      fecha_cierre: new Date(item.fecha_cierre).toISOString().slice(0, 16),
+      fecha_inicio: aDatetimeLocal(item.fecha_inicio),
+      fecha_cierre: aDatetimeLocal(item.fecha_cierre),
     });
     openModal();
   };
@@ -102,7 +116,7 @@ export default function EleccionesAdminPage() {
       await apiClient.delete(`/elecciones/${item.id}`);
       setSuccess("Elección eliminada correctamente");
       fetchData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al eliminar la elección");
     }
   };
@@ -115,7 +129,7 @@ export default function EleccionesAdminPage() {
       await apiClient.post(`/elecciones/${id}/activar`);
       setSuccess("Elección activada exitosamente");
       fetchData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al activar la elección");
     }
   };
@@ -128,7 +142,7 @@ export default function EleccionesAdminPage() {
       await apiClient.post(`/elecciones/${id}/cerrar`);
       setSuccess("Elección cerrada exitosamente");
       fetchData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al cerrar la elección");
     }
   };
@@ -141,7 +155,7 @@ export default function EleccionesAdminPage() {
       await apiClient.post(`/elecciones/${id}/publicar-resultados`);
       setSuccess("Resultados publicados exitosamente");
       fetchData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al publicar resultados");
     }
   };
@@ -165,7 +179,7 @@ export default function EleccionesAdminPage() {
 
       closeModal();
       fetchData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       handleError(err, "Error al guardar la elección");
     }
   };

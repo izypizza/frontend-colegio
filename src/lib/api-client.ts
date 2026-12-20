@@ -7,6 +7,14 @@ import {
   USER_KEY,
 } from "@/src/config/constants";
 
+interface ApiError extends Error {
+  response?: {
+    status: number;
+    data: unknown;
+  };
+  isForbidden?: boolean;
+}
+
 /**
  * Ventana muy corta para reutilizar una lectura idéntica. Sirve para absorber
  * montajes dobles y llamadas simultáneas de varios componentes, sin que un
@@ -19,6 +27,7 @@ class ApiClient {
   private timeout: number;
   private cacheLecturas = new Map<string, { expira: number; datos: unknown }>();
   private solicitudesEnVuelo = new Map<string, Promise<unknown>>();
+  private revisionLecturas = 0;
 
   constructor(baseURL: string = API_BASE_URL, timeout: number = API_TIMEOUT) {
     this.baseURL = baseURL;
@@ -30,15 +39,22 @@ class ApiClient {
    * idéntica se repita en ráfaga (montajes dobles, sidebar + página, etc.).
    */
   private limpiarLecturas(): void {
+    this.revisionLecturas += 1;
     this.cacheLecturas.clear();
     this.solicitudesEnVuelo.clear();
   }
 
-  private getHeaders(includeAuth: boolean = true): HeadersInit {
+  private getHeaders(
+    includeAuth: boolean = true,
+    isFormData: boolean = false,
+  ): HeadersInit {
     const headers: HeadersInit = {
-      "Content-Type": "application/json",
       Accept: "application/json",
     };
+
+    if (!isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
 
     if (includeAuth) {
       const token = this.getToken();
@@ -98,7 +114,7 @@ class ApiClient {
           data?.message || "No tiene permisos para acceder a este recurso";
 
         // No hacer console.error aquí, será manejado por el componente
-        const error: any = new Error(errorMessage);
+        const error = new Error(errorMessage) as ApiError;
         error.response = {
           status: response.status,
           data: {
@@ -112,7 +128,7 @@ class ApiClient {
       }
 
       // Crear un error con toda la información de respuesta
-      const error: any = new Error(data?.message || "Error en la solicitud");
+      const error = new Error(data?.message || "Error en la solicitud") as ApiError;
       error.response = {
         status: response.status,
         data: data,
@@ -163,10 +179,13 @@ class ApiClient {
       const timeoutId = setTimeout(() => controller.abort(), timeout);
 
       try {
+        const isFormData =
+          typeof FormData !== "undefined" &&
+          fetchOptions.body instanceof FormData;
         const response = await fetch(url, {
           ...fetchOptions,
           credentials: "include",
-          headers: this.getHeaders(true),
+          headers: this.getHeaders(true, isFormData),
           signal: controller.signal,
         });
 
@@ -185,23 +204,28 @@ class ApiClient {
       return ejecutar;
     }
 
+    const revision = this.revisionLecturas;
     this.solicitudesEnVuelo.set(url, ejecutar);
 
     try {
       const resultado = await ejecutar;
-      this.cacheLecturas.set(url, {
-        expira: Date.now() + VIGENCIA_LECTURA_MS,
-        datos: resultado,
-      });
+      if (revision === this.revisionLecturas) {
+        this.cacheLecturas.set(url, {
+          expira: Date.now() + VIGENCIA_LECTURA_MS,
+          datos: resultado,
+        });
+      }
       return resultado;
     } finally {
-      this.solicitudesEnVuelo.delete(url);
+      if (this.solicitudesEnVuelo.get(url) === ejecutar) {
+        this.solicitudesEnVuelo.delete(url);
+      }
     }
   }
 
   async get<T>(
     endpoint: string,
-    options?: { params?: Record<string, any>; responseType?: "json" | "blob" },
+    options?: { params?: Record<string, unknown>; responseType?: "json" | "blob" },
   ): Promise<T> {
     let url = endpoint;
     if (options?.params) {
@@ -223,16 +247,20 @@ class ApiClient {
   }
 
   async post<T>(endpoint: string, body?: unknown): Promise<T> {
+    const isFormData =
+      typeof FormData !== "undefined" && body instanceof FormData;
     return this.request<T>(endpoint, {
       method: "POST",
-      body: body ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body ? JSON.stringify(body) : undefined,
     });
   }
 
   async put<T>(endpoint: string, body?: unknown): Promise<T> {
+    const isFormData =
+      typeof FormData !== "undefined" && body instanceof FormData;
     return this.request<T>(endpoint, {
       method: "PUT",
-      body: body ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body ? JSON.stringify(body) : undefined,
     });
   }
 

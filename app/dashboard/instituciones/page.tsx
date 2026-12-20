@@ -18,7 +18,6 @@ import {
   type ResumenInstituciones,
 } from "@/src/lib/services";
 import { descargarBlob } from "@/src/lib/utils";
-import { UserRole } from "@/src/types";
 import { Institucion } from "@/src/types/models";
 import { useCallback, useEffect, useState } from "react";
 

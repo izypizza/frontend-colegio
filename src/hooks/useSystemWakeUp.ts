@@ -81,9 +81,12 @@ export function useSystemWakeUp({
   }, [intentos, intervaloMs, timeoutMs]);
 
   useEffect(() => {
-    void verificar();
+    const frame = window.requestAnimationFrame(() => {
+      void verificar();
+    });
 
     return () => {
+      window.cancelAnimationFrame(frame);
       generacion.current += 1;
     };
   }, [verificar]);

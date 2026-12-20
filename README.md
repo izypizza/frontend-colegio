@@ -67,7 +67,7 @@ Usuarios adicionales: `docente{n}@colegio.pe`, `padre{n}@colegio.pe`, `estudiant
 - Autenticación, redirección `/` y página de mantenimiento
 - **Dashboard por rol** (admin/auxiliar, docente, estudiante, padre)
 - **Gestión académica:** grados, secciones, materias, períodos, horarios
-- **Gestión de personas/usuarios:** estudiantes, docentes, padres, usuarios del sistema, bibliotecarios, auxiliares
+- **Gestión de personas/usuarios:** estudiantes, docentes, padres, personal administrativo, usuarios del sistema, bibliotecarios, auxiliares
 - **Calificaciones:** registro, boletines, filtros y gráficas (barras, radar, dona, línea)
 - **Asistencias:** registro por materia con 3 estados y reportes
 - **Biblioteca y préstamos:** catálogo físico/digital y flujo pendiente → aprobado/rechazado → devuelto

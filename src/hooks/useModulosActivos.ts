@@ -8,6 +8,7 @@ export interface ModulosActivos {
   calificaciones: boolean;
   asistencias: boolean;
   horarios: boolean;
+  personal_administrativo: boolean;
 }
 
 const modulosPorDefecto: ModulosActivos = {
@@ -17,6 +18,7 @@ const modulosPorDefecto: ModulosActivos = {
   calificaciones: true,
   asistencias: true,
   horarios: true,
+  personal_administrativo: true,
 };
 
 export function useModulosActivos() {

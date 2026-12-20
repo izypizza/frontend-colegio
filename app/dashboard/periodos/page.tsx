@@ -3,13 +3,12 @@
 import { Alert, Button, Card, Input, Modal, Table } from "@/src/components/ui";
 import { periodoAcademicoService } from "@/src/lib/services";
 import { PeriodoAcademico } from "@/src/types/models";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { useFilteredData } from "@/src/hooks/useFilteredData";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 
 export default function PeriodosPage() {
   const [periodos, setPeriodos] = useState<PeriodoAcademico[]>([]);
@@ -36,11 +35,7 @@ export default function PeriodosPage() {
     periodo.nombre.toLowerCase().includes(term.toLowerCase()),
   );
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const data = await periodoAcademicoService.getAll();
@@ -51,7 +46,11 @@ export default function PeriodosPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleError]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   const handleCreate = () => {
     setFormData({ nombre: "", anio: "", fecha_inicio: "", fecha_fin: "" });

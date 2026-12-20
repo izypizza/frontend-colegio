@@ -8,9 +8,101 @@ import { UserRole } from "@/src/types";
 import { useAutoRefresh } from "@/src/hooks/useAutoRefresh";
 import Link from "next/link";
 
+interface DashboardViewStats {
+  biblioteca?: {
+    total_libros?: number;
+    prestamos_activos?: number;
+    prestamos_pendientes?: number;
+    prestamos_vencidos?: number;
+  };
+  mis_estudiantes?: number;
+  estudiantes?: number;
+  docentes?: number;
+  padres?: number;
+  grados?: number;
+  secciones?: number;
+  materias?: number;
+  asistencias_hoy?:
+    | number
+    | {
+        porcentaje_asistencia?: number;
+        presentes?: number;
+        total?: number;
+        tardes?: number;
+        ausentes?: number;
+      };
+  calificaciones?: {
+    registradas?: number;
+    pendientes?: number;
+    promedio?: number | null;
+    promedio_general?: number | null;
+    total_calificaciones?: number;
+    aprobados?: number;
+    desaprobados?: number;
+    curso_mejor?: string;
+    total_cursos?: number;
+    mejor_nota?: number | null;
+  };
+  tareas_pendientes?: Array<{
+    tipo: string;
+    descripcion: string;
+    prioridad: string;
+  }>;
+  info_personal?: {
+    grado?: string;
+    seccion?: string;
+  };
+  asistencia_mes?: {
+    total: number;
+    porcentaje: number;
+    presentes: number;
+    faltas: number;
+  };
+  recordatorios?: Array<{
+    tipo: string;
+    titulo: string;
+    mensaje: string;
+  }>;
+  mis_hijos?: number;
+  resumen?: {
+    promedio_general?: number | null;
+    periodo_actual?: string;
+  };
+  alertas?: Array<{
+    severidad: string;
+    estudiante: string;
+    mensaje: string;
+  }>;
+  hijos_detalle?: Array<{
+    nombre: string;
+    grado: string;
+    seccion: string;
+    promedio?: number | null;
+    asistencia?: {
+      presentes: number;
+      tardanzas: number;
+      faltas: number;
+    };
+  }>;
+  elecciones?: {
+    activas?: number;
+  };
+  distribucion_grados?: Array<{
+    grado: string;
+    secciones: number;
+    estudiantes: number;
+  }>;
+  actividad_reciente?: Array<{
+    color: string;
+    titulo: string;
+    descripcion: string;
+    fecha: string;
+  }>;
+}
+
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<DashboardViewStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,13 +111,15 @@ export default function DashboardPage() {
       if (!silencioso) {
         setError(null);
       }
-      const data = await dashboardService.getStats();
+      const data = (await dashboardService.getStats()) as unknown as DashboardViewStats;
       setStats(data);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error al cargar estadísticas:", error);
       if (!silencioso) {
         setError(
-          error.message || "Error al cargar las estadísticas del sistema",
+          error instanceof Error
+            ? error.message
+            : "Error al cargar las estadísticas del sistema",
         );
       }
     } finally {
@@ -180,7 +274,9 @@ export default function DashboardPage() {
                     Asistencias Hoy
                   </p>
                   <p className="text-3xl font-bold text-purple-900">
-                    {stats.asistencias_hoy || 0}
+                    {typeof stats.asistencias_hoy === "number"
+                      ? stats.asistencias_hoy
+                      : 0}
                   </p>
                 </div>
                 <div className="p-3 bg-purple-200 rounded-full">
@@ -241,7 +337,7 @@ export default function DashboardPage() {
               Tareas de Hoy
             </h2>
             <div className="space-y-3">
-              {stats.tareas_pendientes.map((tarea: any, idx: number) => (
+              {stats.tareas_pendientes.map((tarea, idx: number) => (
                 <div
                   key={idx}
                   className={`p-4 rounded-lg border-l-4 ${
@@ -348,7 +444,7 @@ export default function DashboardPage() {
                     {stats.calificaciones.curso_mejor}
                   </p>
                   <p className="text-4xl font-bold text-purple-900">
-                    {stats.calificaciones.total_cursos > 0
+                    {(stats.calificaciones.total_cursos ?? 0) > 0
                       ? stats.calificaciones.mejor_nota
                       : "—"}
                   </p>
@@ -365,7 +461,7 @@ export default function DashboardPage() {
               Recordatorios
             </h2>
             <div className="space-y-3">
-              {stats.recordatorios.map((recordatorio: any, idx: number) => (
+              {stats.recordatorios.map((recordatorio, idx: number) => (
                 <div
                   key={idx}
                   className={`p-4 rounded-lg ${
@@ -433,7 +529,7 @@ export default function DashboardPage() {
               Alertas Importantes
             </h2>
             <div className="space-y-3">
-              {stats.alertas.map((alerta: any, idx: number) => (
+              {stats.alertas.map((alerta, idx: number) => (
                 <div
                   key={idx}
                   className={`p-4 rounded-lg ${
@@ -455,7 +551,7 @@ export default function DashboardPage() {
         {/* Información de Hijos */}
         {stats?.hijos_detalle && stats.hijos_detalle.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {stats.hijos_detalle.map((hijo: any, idx: number) => (
+            {stats.hijos_detalle.map((hijo, idx: number) => (
               <Card key={idx}>
                 <div className="border-b border-gray-200 pb-4 mb-4">
                   <h3 className="text-xl font-bold text-gray-900">
@@ -474,9 +570,9 @@ export default function DashboardPage() {
                     </p>
                     <p
                       className={`text-3xl font-bold ${
-                        hijo.promedio >= 14
+                        (hijo.promedio ?? 0) >= 14
                           ? "text-green-600"
-                          : hijo.promedio >= 11
+                          : (hijo.promedio ?? 0) >= 11
                             ? "text-blue-600"
                             : "text-red-600"
                       }`}
@@ -524,7 +620,10 @@ export default function DashboardPage() {
 
   // Panel compacto para el auxiliar: solo lo que necesita en el día a día
   if (user?.role === UserRole.AUXILIAR) {
-    const asistenciaHoy = stats?.asistencias_hoy;
+    const asistenciaHoy =
+      typeof stats?.asistencias_hoy === "object"
+        ? stats.asistencias_hoy
+        : undefined;
     const calificacionesPeriodo = stats?.calificaciones;
 
     const indicadores = [
@@ -648,7 +747,10 @@ export default function DashboardPage() {
   }
 
   // Dashboard para administración
-  const asistenciaHoy = stats?.asistencias_hoy;
+  const asistenciaHoy =
+    typeof stats?.asistencias_hoy === "object"
+      ? stats.asistencias_hoy
+      : undefined;
   const notaResumen = stats?.calificaciones;
 
   const indicadores = [
@@ -963,7 +1065,7 @@ export default function DashboardPage() {
                     </thead>
                     <tbody>
                       {stats.distribucion_grados.map(
-                        (grado: any, idx: number) => (
+                        (grado, idx: number) => (
                           <tr
                             key={idx}
                             className="border-b border-gray-50 last:border-0 hover:bg-gray-50"
@@ -992,7 +1094,7 @@ export default function DashboardPage() {
                 Actividad reciente
               </h2>
               <div className="space-y-2">
-                {stats.actividad_reciente.map((actividad: any, idx: number) => {
+                {stats.actividad_reciente.map((actividad, idx: number) => {
                   const colorClasses: Record<string, string> = {
                     blue: "bg-[#04ADBF]",
                     green: "bg-green-500",

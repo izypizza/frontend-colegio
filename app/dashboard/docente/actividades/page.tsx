@@ -9,7 +9,7 @@ import {
   competenciaService,
   docentePortalService,
 } from "@/src/lib/services";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 const TIPOS = [
   { valor: "examen", etiqueta: "Examen" },
@@ -20,10 +20,43 @@ const TIPOS = [
   { valor: "otro", etiqueta: "Otro" },
 ];
 
-const claveCurso = (asignacion: any) =>
+interface AsignacionActividad {
+  materia_id: number;
+  seccion_id: number;
+  periodo_academico_id: number;
+  periodo_academico?: { id: number; nombre: string; estado?: string };
+  materia?: { nombre: string };
+  seccion?: {
+    nombre: string;
+    grado?: { nombre?: string; nivel?: string };
+  };
+}
+
+interface EstudianteActividad {
+  id: number;
+  seccion_id: number;
+  nombres: string;
+  apellido_paterno: string;
+  apellido_materno: string;
+}
+
+interface CompetenciaActividad {
+  id: number;
+  codigo: string;
+  nombre: string;
+}
+
+interface ActividadEvaluacion {
+  id: number;
+  nombre: string;
+  tipo: string;
+  peso: number;
+}
+
+const claveCurso = (asignacion: AsignacionActividad) =>
   `${asignacion.materia_id}-${asignacion.seccion_id}`;
 
-const nombreCurso = (asignacion: any) =>
+const nombreCurso = (asignacion: AsignacionActividad) =>
   `${asignacion.materia?.nombre || "Área"} · ${
     asignacion.seccion?.grado?.nombre || ""
   } ${asignacion.seccion?.nombre || ""}`.trim();
@@ -32,10 +65,10 @@ export default function ActividadesEvaluacionPage() {
   const { error, success, setError, setSuccess, handleError } =
     useErrorHandler();
 
-  const [asignaciones, setAsignaciones] = useState<any[]>([]);
-  const [estudiantes, setEstudiantes] = useState<any[]>([]);
-  const [competencias, setCompetencias] = useState<any[]>([]);
-  const [actividades, setActividades] = useState<any[]>([]);
+  const [asignaciones, setAsignaciones] = useState<AsignacionActividad[]>([]);
+  const [estudiantes, setEstudiantes] = useState<EstudianteActividad[]>([]);
+  const [competencias, setCompetencias] = useState<CompetenciaActividad[]>([]);
+  const [actividades, setActividades] = useState<ActividadEvaluacion[]>([]);
   const [pesoTotal, setPesoTotal] = useState(0);
 
   const [periodoId, setPeriodoId] = useState("");
@@ -57,19 +90,23 @@ export default function ActividadesEvaluacionPage() {
     const cargar = async () => {
       try {
         setCargando(true);
-        const [respuestaAsignaciones, respuestaEstudiantes] =
-          (await Promise.all([
+        const [respuestaAsignaciones, respuestaEstudiantes] = await Promise.all(
+          [
             docentePortalService.misAsignaciones(),
             docentePortalService.misEstudiantes(),
-          ])) as any[];
+          ],
+        );
 
-        const listaAsignaciones = respuestaAsignaciones.asignaciones || [];
+        const listaAsignaciones: AsignacionActividad[] =
+          respuestaAsignaciones.asignaciones || [];
+        const listaEstudiantes: EstudianteActividad[] =
+          respuestaEstudiantes.estudiantes || [];
         setAsignaciones(listaAsignaciones);
-        setEstudiantes(respuestaEstudiantes.estudiantes || []);
+        setEstudiantes(listaEstudiantes);
 
         const activo =
           listaAsignaciones.find(
-            (item: any) => item.periodo_academico?.estado === "activo",
+            (item) => item.periodo_academico?.estado === "activo",
           ) || listaAsignaciones[0];
 
         if (activo) setPeriodoId(String(activo.periodo_academico_id));
@@ -81,10 +118,10 @@ export default function ActividadesEvaluacionPage() {
     };
 
     cargar();
-  }, []);
+  }, [handleError]);
 
   const opcionesPeriodo = useMemo(() => {
-    const mapa = new Map<number, any>();
+    const mapa = new Map<number, NonNullable<AsignacionActividad["periodo_academico"]>>();
 
     asignaciones.forEach((asignacion) => {
       const periodo = asignacion.periodo_academico;
@@ -101,7 +138,7 @@ export default function ActividadesEvaluacionPage() {
   }, [asignaciones]);
 
   const opcionesCurso = useMemo(() => {
-    const mapa = new Map<string, any>();
+    const mapa = new Map<string, AsignacionActividad>();
 
     asignaciones.forEach((asignacion) => {
       if (String(asignacion.periodo_academico_id) !== periodoId) return;
@@ -143,7 +180,9 @@ export default function ActividadesEvaluacionPage() {
           asignacion.seccion_id,
           asignacion.materia_id,
         );
-        setCompetencias(respuesta.competencias || []);
+        const listaCompetencias: CompetenciaActividad[] =
+          respuesta.competencias || [];
+        setCompetencias(listaCompetencias);
         setCompetenciaId("");
         setActividades([]);
         setValores({});
@@ -156,9 +195,9 @@ export default function ActividadesEvaluacionPage() {
     };
 
     cargarCompetencias();
-  }, [asignacion]);
+  }, [asignacion, handleError]);
 
-  const cargarActividades = async () => {
+  const cargarActividades = useCallback(async () => {
     if (!asignacion || !competenciaId) return;
 
     try {
@@ -169,33 +208,35 @@ export default function ActividadesEvaluacionPage() {
         asignacion.seccion_id,
       );
 
-      setActividades(respuesta.actividades || []);
+      const listaActividades: ActividadEvaluacion[] =
+        respuesta.actividades || [];
+      setActividades(listaActividades);
       setPesoTotal(respuesta.peso_total || 0);
 
       const mapa: Record<string, string> = {};
-      Object.entries(respuesta.notas || {}).forEach(
-        ([estudianteId, porActividad]: [string, any]) => {
-          Object.entries(porActividad).forEach(
-            ([actividadId, registro]: [string, any]) => {
-              mapa[`${actividadId}-${estudianteId}`] =
-                registro?.nota !== null && registro?.nota !== undefined
-                  ? String(registro.nota)
-                  : "";
-            },
-          );
-        },
-      );
+      const notas: Record<
+        string,
+        Record<string, { nota: number | string | null }>
+      > = respuesta.notas || {};
+      Object.entries(notas).forEach(([estudianteId, porActividad]) => {
+        Object.entries(porActividad).forEach(([actividadId, registro]) => {
+          mapa[`${actividadId}-${estudianteId}`] =
+            registro.nota !== null && registro.nota !== undefined
+              ? String(registro.nota)
+              : "";
+        });
+      });
       setValores(mapa);
     } catch (err) {
       handleError(err, "No se pudieron cargar las evidencias");
     } finally {
       setCargandoDetalle(false);
     }
-  };
+  }, [asignacion, competenciaId, handleError]);
 
   useEffect(() => {
-    cargarActividades();
-  }, [competenciaId]);
+    void cargarActividades();
+  }, [cargarActividades]);
 
   const estudiantesDeLaSeccion = useMemo(
     () =>

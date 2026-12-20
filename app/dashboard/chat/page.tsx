@@ -7,22 +7,65 @@ import {
   docentePortalService,
   padrePortalService,
 } from "@/src/lib/services";
-import { ChatConversacion } from "@/src/types/models";
+import { ChatConversacionConRelaciones } from "@/src/types/models";
 import Link from "next/link";
 import { useAuth } from "@/src/features/auth";
 import { useAutoRefresh } from "@/src/hooks/useAutoRefresh";
 
+interface EstudianteChat {
+  id: number;
+  nombres: string;
+  apellido_paterno?: string;
+  apellido_materno?: string;
+}
+
+interface HijoChat {
+  id: number;
+  nombre: string;
+  apellido: string;
+  seccion?: {
+    id: number;
+    nombre: string;
+    grado?: { nombre: string; nivel?: string };
+  } | null;
+}
+
+interface DocenteChat {
+  id: number;
+  nombres: string;
+  apellido_paterno?: string;
+  especialidad?: string | null;
+}
+
+interface PadreChat {
+  id: number;
+  nombres: string;
+  apellido_paterno?: string;
+  apellido_materno?: string;
+  estudiantes?: EstudianteChat[];
+}
+
+const mensajeDeError = (error: unknown, predeterminado: string) =>
+  error &&
+  typeof error === "object" &&
+  "message" in error &&
+  typeof error.message === "string"
+    ? error.message
+    : predeterminado;
+
 export default function ChatPage() {
   const { user } = useAuth();
-  const [conversaciones, setConversaciones] = useState<ChatConversacion[]>([]);
+  const [conversaciones, setConversaciones] = useState<
+    ChatConversacionConRelaciones[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [creating, setCreating] = useState(false);
 
-  const [hijos, setHijos] = useState<any[]>([]);
-  const [docentes, setDocentes] = useState<any[]>([]);
-  const [padres, setPadres] = useState<any[]>([]);
+  const [hijos, setHijos] = useState<HijoChat[]>([]);
+  const [docentes, setDocentes] = useState<DocenteChat[]>([]);
+  const [padres, setPadres] = useState<PadreChat[]>([]);
 
   const [selectedHijo, setSelectedHijo] = useState<number | null>(null);
   const [selectedDocente, setSelectedDocente] = useState<number | null>(null);
@@ -40,13 +83,11 @@ export default function ChatPage() {
         setLoading(true);
         setError(null);
       }
-      const response = (await chatService.getConversaciones()) as {
-        data: ChatConversacion[];
-      };
+      const response = await chatService.getConversaciones();
       setConversaciones(response.data || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (!silencioso) {
-        setError(err.message || "Error al cargar conversaciones");
+        setError(mensajeDeError(err, "Error al cargar conversaciones"));
       }
       console.error("Error al cargar conversaciones:", err);
     } finally {
@@ -58,8 +99,9 @@ export default function ChatPage() {
 
   const fetchHijos = useCallback(async () => {
     try {
-      const response: any = await padrePortalService.misHijos();
-      setHijos(response.hijos || []);
+      const response = await padrePortalService.misHijos();
+      const lista: HijoChat[] = response.hijos || [];
+      setHijos(lista);
     } catch (err) {
       console.error("Error al cargar hijos:", err);
     }
@@ -67,8 +109,9 @@ export default function ChatPage() {
 
   const fetchDocentes = useCallback(async (hijoId: number) => {
     try {
-      const response: any = await padrePortalService.docentesHijo(hijoId);
-      setDocentes(response.docentes || []);
+      const response = await padrePortalService.docentesHijo(hijoId);
+      const lista: DocenteChat[] = response.docentes || [];
+      setDocentes(lista);
     } catch (err) {
       console.error("Error al cargar docentes:", err);
       setDocentes([]);
@@ -77,8 +120,9 @@ export default function ChatPage() {
 
   const fetchPadres = useCallback(async () => {
     try {
-      const response: any = await docentePortalService.misPadres();
-      setPadres(response.padres || []);
+      const response = await docentePortalService.misPadres();
+      const lista: PadreChat[] = response.padres || [];
+      setPadres(lista);
     } catch (err) {
       console.error("Error al cargar padres de familia:", err);
       setPadres([]);
@@ -111,14 +155,18 @@ export default function ChatPage() {
             estudiante_id: selectedHijo ?? undefined,
           };
 
-      const response: any = await chatService.crearConversacion(data);
+      const response = (await chatService.crearConversacion(data)) as {
+        id: number;
+      };
 
       await fetchConversaciones();
       cerrarModal();
       window.location.href = `/dashboard/chat/${response.id}`;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error al crear conversación:", err);
-      setError(err.message || "No se pudo iniciar la conversación");
+      setError(
+        mensajeDeError(err, "No se pudo iniciar la conversación"),
+      );
     } finally {
       setCreating(false);
     }
@@ -160,7 +208,7 @@ export default function ChatPage() {
   }));
 
   const opcionesEstudiantesDelPadre = (padreElegido?.estudiantes ?? []).map(
-    (estudiante: any) => ({
+    (estudiante) => ({
       valor: estudiante.id,
       etiqueta: `${estudiante.apellido_paterno ?? ""} ${
         estudiante.apellido_materno ?? ""
@@ -243,7 +291,10 @@ export default function ChatPage() {
                 <li>
                   • Puedes iniciar conversaciones con los docentes de tus hijos
                 </li>
-                <li>• Haz clic en "Ver Chat" para enviar y recibir mensajes</li>
+                <li>
+                  • Haz clic en &quot;Ver Chat&quot; para enviar y recibir
+                  mensajes
+                </li>
                 <li>• Mantén una comunicación respetuosa y constructiva</li>
               </>
             )}
@@ -294,7 +345,7 @@ export default function ChatPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {conversaciones.map((conv: any) => {
+              {conversaciones.map((conv) => {
                 const contacto = esDocente ? conv.padre : conv.docente;
                 const nombreContacto = contacto
                   ? `${contacto.nombres} ${contacto.apellido_paterno || ""}`

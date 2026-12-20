@@ -5,7 +5,10 @@ import { PermissionGuard } from "@/src/components/auth";
 import { UserRole } from "@/src/types";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
-import { estudiantePortalService } from "@/src/lib/services";
+import {
+  estudiantePortalService,
+  type EstudianteClasesResponse,
+} from "@/src/lib/services";
 import { useEffect, useState } from "react";
 
 const COLOR_NIVEL: Record<string, string> = {
@@ -19,8 +22,10 @@ export default function MisClasesPage() {
   const { error, handleError } = useErrorHandler();
   const { isOpen, open, close } = useModalState();
 
-  const [datos, setDatos] = useState<any>(null);
-  const [claseActiva, setClaseActiva] = useState<any>(null);
+  const [datos, setDatos] = useState<EstudianteClasesResponse | null>(null);
+  const [claseActiva, setClaseActiva] = useState<
+    EstudianteClasesResponse["clases"][number] | null
+  >(null);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
@@ -37,9 +42,9 @@ export default function MisClasesPage() {
     };
 
     cargar();
-  }, []);
+  }, [handleError]);
 
-  const abrirDetalle = (clase: any) => {
+  const abrirDetalle = (clase: EstudianteClasesResponse["clases"][number]) => {
     setClaseActiva(clase);
     open();
   };
@@ -80,7 +85,7 @@ export default function MisClasesPage() {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {(datos?.clases || []).map((clase: any) => (
+          {(datos?.clases || []).map((clase) => (
             <button
               key={clase.materia_id}
               type="button"
@@ -97,7 +102,7 @@ export default function MisClasesPage() {
                 {clase.horario.length > 0
                   ? clase.horario
                       .map(
-                        (bloque: any) => `${bloque.dia} ${bloque.hora_inicio}`,
+                        (bloque) => `${bloque.dia} ${bloque.hora_inicio}`,
                       )
                       .join(" · ")
                   : "Sin horario registrado"}
@@ -136,7 +141,7 @@ export default function MisClasesPage() {
                   </p>
                 ) : (
                   <ul className="divide-y divide-gray-100 border border-gray-200 rounded-lg">
-                    {claseActiva.horario.map((bloque: any, indice: number) => (
+                    {claseActiva.horario.map((bloque, indice) => (
                       <li
                         key={indice}
                         className="px-3 py-2 flex items-center justify-between text-sm"
@@ -161,7 +166,7 @@ export default function MisClasesPage() {
                   </p>
                 ) : (
                   <ul className="divide-y divide-gray-100 border border-gray-200 rounded-lg">
-                    {claseActiva.competencias.map((competencia: any) => (
+                    {claseActiva.competencias.map((competencia) => (
                       <li
                         key={competencia.id}
                         className="px-3 py-2 flex flex-wrap items-start justify-between gap-2"

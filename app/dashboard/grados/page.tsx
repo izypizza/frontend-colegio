@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Button, Card, Input, Modal, Alert } from "@/src/components/ui";
 import Link from "next/link";
 import {
@@ -16,7 +16,6 @@ import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 
 type ViewMode = "grados" | "secciones";
 
@@ -71,11 +70,7 @@ export default function GradosYSeccionesPage() {
     turno: "Mañana",
   });
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const [gradosData, seccionesData, nivelesData, turnosData] =
@@ -95,7 +90,11 @@ export default function GradosYSeccionesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleError]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   // GRADOS
   const handleCreateGrado = () => {
@@ -230,15 +229,6 @@ export default function GradosYSeccionesPage() {
   const gradosFiltrados = grados.filter((grado) =>
     grado.nombre.toLowerCase().includes(searchTerm.toLowerCase()),
   );
-
-  const seccionesFiltradas = secciones.filter((seccion) => {
-    const matchesSearch = seccion.nombre
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase());
-    const matchesGrado =
-      !selectedGrado || seccion.grado_id === selectedGrado.id;
-    return matchesSearch && matchesGrado;
-  });
 
   // Estadísticas
   const stats = {

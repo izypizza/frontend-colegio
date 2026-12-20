@@ -12,7 +12,7 @@ import {
 } from "@/src/components/ui";
 import { docenteService, userManagementService } from "@/src/lib/services";
 import { Docente } from "@/src/types/models";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useErrorHandler } from "@/src/hooks/useErrorHandler";
 import { useModalState } from "@/src/hooks/useModalState";
 import { usePagination } from "@/src/hooks/usePagination";
@@ -21,7 +21,6 @@ import { useRestablecerPassword } from "@/src/hooks/useRestablecerPassword";
 import { useAuth } from "@/src/features/auth";
 import Link from "next/link";
 import { PermissionGuard } from "@/src/components/auth";
-import { UserRole } from "@/src/types";
 import { usePermissions } from "@/src/hooks/usePermissions";
 
 export default function DocentesPage() {
@@ -69,6 +68,7 @@ export default function DocentesPage() {
   const { isOpen, editingItem, openCreate, openEdit, close } =
     useModalState<Docente>();
   const pagination = usePagination();
+  const { currentPage, perPage, updatePagination } = pagination;
 
   const {
     filteredData: docentesFiltrados,
@@ -86,16 +86,12 @@ export default function DocentesPage() {
     );
   });
 
-  useEffect(() => {
-    fetchData();
-  }, [pagination.currentPage, pagination.perPage]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const data = await docenteService.getAll({
-        page: pagination.currentPage,
-        per_page: pagination.perPage,
+        page: currentPage,
+        per_page: perPage,
       });
 
       if (
@@ -105,7 +101,7 @@ export default function DocentesPage() {
         "current_page" in data
       ) {
         setDocentes(data.data);
-        pagination.updatePagination({
+        updatePagination({
           currentPage: data.current_page,
           lastPage: data.last_page || 1,
           total: data.total || 0,
@@ -114,11 +110,11 @@ export default function DocentesPage() {
       } else {
         const docentesArray = Array.isArray(data) ? data : [];
         setDocentes(docentesArray);
-        pagination.updatePagination({
+        updatePagination({
           currentPage: 1,
           lastPage: 1,
           total: docentesArray.length,
-          perPage: docentesArray.length || pagination.perPage,
+          perPage: docentesArray.length || perPage,
         });
       }
     } catch (err) {
@@ -126,7 +122,16 @@ export default function DocentesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [
+    currentPage,
+    perPage,
+    updatePagination,
+    handleError,
+  ]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   const handleCreate = () => {
     setFormData({

@@ -17,7 +17,6 @@ import {
   type ResumenGestionEducativa,
 } from "@/src/lib/services";
 import { descargarBlob } from "@/src/lib/utils";
-import { UserRole } from "@/src/types";
 import { AnioEscolar } from "@/src/types/models";
 import { useCallback, useEffect, useState } from "react";
 

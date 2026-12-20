@@ -38,11 +38,11 @@ export default function ChatAdminPage() {
     try {
       setLoading(true);
       const [statsData, conversacionesData] = await Promise.all([
-        apiClient.get("/chat/estadisticas"),
-        apiClient.get("/chat/todas"),
+        apiClient.get<Estadisticas>("/chat/estadisticas"),
+        apiClient.get<{ data?: Conversacion[] }>("/chat/todas"),
       ]);
-      setStats(statsData as any);
-      setConversaciones((conversacionesData as any).data || []);
+      setStats(statsData);
+      setConversaciones(conversacionesData?.data || []);
     } catch (error) {
       console.error("Error al cargar datos:", error);
     } finally {
@@ -182,7 +182,7 @@ export default function ChatAdminPage() {
                         )}
                         {conv.mensajes && conv.mensajes[0] && (
                           <p className="text-sm text-gray-500 italic truncate">
-                            Último mensaje: "{conv.mensajes[0].mensaje}"
+                            Último mensaje: &quot;{conv.mensajes[0].mensaje}&quot;
                           </p>
                         )}
                         <div className="flex items-center gap-4 mt-2 text-xs text-gray-500">

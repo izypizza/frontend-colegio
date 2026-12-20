@@ -4,7 +4,7 @@ import { useState } from "react";
  * Hook para manejo de estado de modales
  * Reemplaza el código duplicado en 15+ páginas
  */
-export function useModalState<T = any>() {
+export function useModalState<T = unknown>() {
   const [isOpen, setIsOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<T | null>(null);
   const [isViewMode, setIsViewMode] = useState(false);

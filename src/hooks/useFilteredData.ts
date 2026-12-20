@@ -9,7 +9,7 @@ type SearchFields<T> = (keyof T)[] | ((item: T, term: string) => boolean);
 export function useFilteredData<T>(
   data: T[],
   searchFields: SearchFields<T>,
-  additionalFilters?: Record<string, any>,
+  additionalFilters?: Partial<T>,
 ) {
   const [searchTerm, setSearchTerm] = useState("");
 

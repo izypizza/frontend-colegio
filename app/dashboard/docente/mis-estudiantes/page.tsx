@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card } from "@/src/components/ui";
 import { docentePortalService } from "@/src/lib/services";
 import { useSearchParams } from "next/navigation";
@@ -40,22 +40,11 @@ const ESTILO_ESTADO: Record<string, string> = {
 export default function MisEstudiantesPage() {
   const [loading, setLoading] = useState(true);
   const [estudiantes, setEstudiantes] = useState<Estudiante[]>([]);
-  const [filteredEstudiantes, setFilteredEstudiantes] = useState<Estudiante[]>(
-    [],
-  );
   const [searchTerm, setSearchTerm] = useState("");
   const searchParams = useSearchParams();
   const seccionId = searchParams.get("seccion");
 
-  useEffect(() => {
-    fetchEstudiantes();
-  }, []);
-
-  useEffect(() => {
-    filterEstudiantes();
-  }, [estudiantes, searchTerm, seccionId]);
-
-  const fetchEstudiantes = async () => {
+  const fetchEstudiantes = useCallback(async () => {
     try {
       setLoading(true);
       const response = await docentePortalService.misEstudiantes();
@@ -65,9 +54,9 @@ export default function MisEstudiantesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const filterEstudiantes = () => {
+  const filteredEstudiantes = useMemo(() => {
     let filtered = estudiantes;
 
     // Filtrar por sección si viene en la URL
@@ -88,9 +77,12 @@ export default function MisEstudiantesPage() {
       });
     }
 
-    setFilteredEstudiantes(filtered);
-  };
+    return filtered;
+  }, [estudiantes, searchTerm, seccionId]);
 
+  useEffect(() => {
+    fetchEstudiantes();
+  }, [fetchEstudiantes]);
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">

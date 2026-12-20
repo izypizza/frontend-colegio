@@ -17,7 +17,6 @@ import {
   kardexService,
 } from "@/src/lib/services";
 import { descargarBlob } from "@/src/lib/utils";
-import { UserRole } from "@/src/types";
 import {
   Grado,
   KardexData,

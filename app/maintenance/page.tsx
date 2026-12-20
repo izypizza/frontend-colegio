@@ -1,9 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-
 export default function MaintenancePage() {
-  const router = useRouter();
   const mensaje =
     "El sistema está en mantenimiento. Por favor, inténtelo más tarde.";
 
@@ -82,7 +79,9 @@ export default function MaintenancePage() {
 
           {/* Logo o nombre de la institución */}
           <div className="mt-12 pt-6 border-t border-gray-200">
-            <p className="text-sm text-gray-500">I.E. N° 51006 "TÚPAC AMARU"</p>
+            <p className="text-sm text-gray-500">
+              I.E. N° 51006 &quot;TÚPAC AMARU&quot;
+            </p>
             <p className="text-xs text-gray-400 mt-1">
               Sistema de Gestión Escolar
             </p>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 interface PaginationInfo {
   total?: number;
@@ -23,30 +23,30 @@ export function usePagination(initialPerPage: number = 50) {
   const [totalItems, setTotalItems] = useState(0);
 
   // Función segura para establecer perPage con validación
-  const setPerPage = (value: number) => {
+  const setPerPage = useCallback((value: number) => {
     const validValue = Math.min(Math.max(value, 10), 100);
     setPerPageInternal(validValue);
-  };
+  }, []);
 
-  const goToPage = (page: number) => {
+  const goToPage = useCallback((page: number) => {
     if (page >= 1 && page <= totalPages) {
       setCurrentPage(page);
     }
-  };
+  }, [totalPages]);
 
-  const nextPage = () => {
+  const nextPage = useCallback(() => {
     if (currentPage < totalPages) {
       setCurrentPage(currentPage + 1);
     }
-  };
+  }, [currentPage, totalPages]);
 
-  const prevPage = () => {
+  const prevPage = useCallback(() => {
     if (currentPage > 1) {
       setCurrentPage(currentPage - 1);
     }
-  };
+  }, [currentPage]);
 
-  const updatePagination = (pagination: PaginationInfo) => {
+  const updatePagination = useCallback((pagination: PaginationInfo) => {
     const nextTotal =
       pagination.totalItems ?? pagination.total ?? totalItems ?? 0;
     const nextLastPage =
@@ -64,18 +64,18 @@ export function usePagination(initialPerPage: number = 50) {
     if (pagination.currentPage) {
       setCurrentPage(pagination.currentPage);
     }
-  };
+  }, [totalItems, totalPages]);
 
-  const reset = () => {
+  const reset = useCallback(() => {
     setCurrentPage(1);
     setTotalPages(1);
     setTotalItems(0);
-  };
+  }, []);
 
   // Alias para compatibilidad con código existente
-  const setPaginationData = (data: { total: number; lastPage: number }) => {
+  const setPaginationData = useCallback((data: { total: number; lastPage: number }) => {
     updatePagination({ total: data.total, lastPage: data.lastPage });
-  };
+  }, [updatePagination]);
 
   const paginationData = {
     total: totalItems,

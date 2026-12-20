@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 
 export interface OpcionSelect {
@@ -44,20 +51,20 @@ export function SelectBuscable({
 }: SelectBuscableProps) {
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
-  const [montado, setMontado] = useState(false);
   const [posicion, setPosicion] = useState({ top: 0, left: 0, width: 0 });
   const contenedor = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const montado = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   const seleccionada = useMemo(
     () => opciones.find((opcion) => String(opcion.valor) === String(valor)),
     [opciones, valor],
   );
-
-  useEffect(() => {
-    setMontado(true);
-  }, []);
 
   // El panel se dibuja fuera del flujo de la página, así que hay que medir el
   // botón para colocarlo y volver a medir si la página se desplaza.
@@ -84,7 +91,7 @@ export function SelectBuscable({
   useEffect(() => {
     if (!abierto) return;
 
-    medir();
+    const frame = window.requestAnimationFrame(medir);
 
     const cerrar = (evento: MouseEvent) => {
       const objetivo = evento.target as Node;
@@ -103,6 +110,7 @@ export function SelectBuscable({
     window.addEventListener("scroll", alDesplazar, true);
 
     return () => {
+      window.cancelAnimationFrame(frame);
       document.removeEventListener("mousedown", cerrar);
       window.removeEventListener("resize", alDesplazar);
       window.removeEventListener("scroll", alDesplazar, true);
